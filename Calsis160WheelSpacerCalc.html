@@ -939,7 +939,7 @@
     const address = new URL(location.href);
     if (id === DEFAULT_SYSTEM_ID) address.searchParams.delete('system');
     else address.searchParams.set('system', id);
-    history.replaceState(null, '', address);
+    if (window.self === window.top) history.replaceState(null, '', address);
     document.getElementById('systemMessage').hidden = true;
     setSystemListOpen(false);
     calculate();

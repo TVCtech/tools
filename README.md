@@ -154,7 +154,26 @@ that account's assigned tools. The duplicate viewer return bar is omitted so
 tools fill the space below the header. SS7 sees **SubSea7 Home Page** without
 an access-role subtitle. There is no public-tools menu link in the
 user-area navigation.
-Every account menu includes a link to the public CALSIS wheel spacer calculator.
+Named accounts with an assigned calculator open a private wheel tool in their
+account frame. Other accounts retain the public CALSIS 160 calculator link.
+
+The private wheel package lives in `TVCtech/tools-private/tools/calsis-wheel/`.
+Supply it on the first build with
+`python3 scripts/rebuild_staff.py --wheel-source /private/repo/tools/calsis-wheel`.
+The private key file retains that source path for later builds and password
+changes. The account policy controls the exact systems and order in each copy;
+unlisted accounts receive no private wheel tool. Missing or invalid private data
+stops the build before output changes. Never substitute the complete catalogue
+as a fallback.
+
+Each assigned copy embeds its selected system data and pictures, including SVG
+drawing assets. No private pictures or catalogue files are copied into public
+assets. Its internal Back button is hidden; the account header supplies Your
+tools and Logout. The common calculator skips address-bar updates inside its
+opaque frame, while standalone public links retain system query parameters.
+
+Optional encrypted account checks:
+`TVC_WHEEL_SOURCE=/private/repo/tools/calsis-wheel python3 -m unittest discover -s tests -p test_wheel_accounts_browser.py -v`.
 It opens in the same tab with an account-name return parameter, so Back to Your
 Tools restores that account even with session-only access. Public calculator
 visits retain their normal public-tools return link. No credentials enter the URL.
