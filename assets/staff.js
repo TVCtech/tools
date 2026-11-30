@@ -118,14 +118,17 @@
             $("tool-list").append(element);
         }
         if (data.training) button(data.training.label, "Manuals and training test", () => openTraining(), true);
-        const wheelLink = document.createElement("a");
-        wheelLink.className = "tool-button";
-        wheelLink.href = "Calsis160WheelSpacerCalc.html?user=" + encodeURIComponent(accountId());
-        const wheelTitle = document.createElement("strong"), wheelDetail = document.createElement("small");
-        wheelTitle.textContent = "CALSIS 160 Wheel Spacer Calculator";
-        wheelDetail.textContent = "Open the wheel spacer calculator";
-        wheelLink.append(wheelTitle, wheelDetail); $("tool-list").append(wheelLink);
-        data.tools.forEach(tool => button(tool.title, tool.access === "admin" ? "Admin" : "Technician", () => {
+        const privateWheel = data.tools.some(tool => tool.id === "calsis-wheel-spacer");
+        if (!privateWheel) {
+            const wheelLink = document.createElement("a");
+            wheelLink.className = "tool-button";
+            wheelLink.href = "Calsis160WheelSpacerCalc.html?user=" + encodeURIComponent(accountId());
+            const wheelTitle = document.createElement("strong"), wheelDetail = document.createElement("small");
+            wheelTitle.textContent = "CALSIS 160 Wheel Spacer Calculator";
+            wheelDetail.textContent = "Open the wheel spacer calculator";
+            wheelLink.append(wheelTitle, wheelDetail); $("tool-list").append(wheelLink);
+        }
+        data.tools.forEach(tool => button(tool.title, tool.id === "calsis-wheel-spacer" ? "Systems assigned to your account" : tool.access === "admin" ? "Admin" : "Technician", () => {
             clearViewer(); $("tools-panel").hidden = true; $("viewer").hidden = false;
             document.body.classList.add("tool-open");
             if (config.role === "admin" && tool.id === "training-results-setup") $("tool-frame").setAttribute("sandbox", "allow-scripts allow-forms allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox");

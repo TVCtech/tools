@@ -13,6 +13,7 @@ def main():
     parser.add_argument("--source", type=Path, default=ROOT.parent / "tools-private")
     parser.add_argument("--training-source", type=Path, help="Private CALSIS training folder to rebuild")
     parser.add_argument("--training-configuration", type=Path, help="Private host configuration JSON")
+    parser.add_argument("--wheel-source", type=Path, help="Private wheel catalogue/account-policy folder; saved for future rebuilds")
     parser.add_argument("--output", type=Path, default=ROOT, help="Site destination; publishing is separate")
     parser.add_argument("--key-file", type=Path, default=Path.home() / ".config/tvc-tools/build-keys.json")
     args = parser.parse_args()
@@ -26,6 +27,7 @@ def main():
         input=json.dumps({"source": str(args.source.expanduser().resolve()), "keyFile": str(key_file),
                           "output": str(args.output.expanduser().resolve()),
                           "trainingSource": str(args.training_source.expanduser().resolve()) if args.training_source else None,
+                          "wheelSource": str(args.wheel_source.expanduser().resolve()) if args.wheel_source else None,
                           "trainingConfiguration": configuration}),
         text=True, encoding="utf-8", cwd=ROOT,
     )

@@ -7,6 +7,7 @@ const cryptoEngine = require("staticrypt/lib/cryptoEngine.js");
 const codec = require("staticrypt/lib/codec.js").init(cryptoEngine);
 const { buildStaticryptJS } = require("staticrypt/cli/helpers.js");
 const { buildTraining } = require("./build-training.cjs");
+const { buildWheel, ID: WHEEL_ID } = require("./build-wheel.cjs");
 const ROOT = path.resolve(__dirname, "..");
 const ROLES = ["technician", "admin"];
 const DEFAULT_ACCOUNTS = [
@@ -121,7 +122,7 @@ function saveKeys(filename, record) {
     }
 }
 
-async function build({ source, passwords, keyFile, output = ROOT, companyAccounts = [], trainingSource, trainingConfiguration }) {
+async function build({ source, passwords, keyFile, output = ROOT, companyAccounts = [], trainingSource, trainingConfiguration, wheelSource }) {
     if (passwords) {
         if (ROLES.some((role) => typeof passwords[role] !== "string" || !passwords[role])) throw new Error("Both passwords are required.");
         if (passwords.admin === passwords.technician) throw new Error("Use different passwords for Admin and Technician.");
@@ -134,6 +135,7 @@ async function build({ source, passwords, keyFile, output = ROOT, companyAccount
     }
     const originalKeys = JSON.stringify(savedKeys);
     const tools = loadTools(source);
+    if (tools.some(tool => tool.id === WHEEL_ID)) throw new Error("The account wheel calculator is managed separately from the shared tool manifest.");
     const existingAccounts = accountList(output, savedKeys?.accountMetadata);
     const accounts = existingAccounts.map(account => ({ ...account }));
     const newPasswords = new Set();
@@ -191,6 +193,9 @@ async function build({ source, passwords, keyFile, output = ROOT, companyAccount
     const files = assets();
     if (accounts.some(account => !ROLES.includes(account.id))) files["staff-account-settings.json"] = JSON.stringify({version: 1, privateAccountIndex: true}) + "\n";
     const training = trainingSource ? buildTraining({source: trainingSource, output, keys, configuration: trainingConfiguration}) : null;
+    const wheelPath = wheelSource || savedKeys?.wheelSource;
+    const wheel = wheelPath ? buildWheel({source: wheelPath, publicRoot: ROOT}) : null;
+    if (wheel) keys.wheelSource = wheel.source;
     if (training) {
         Object.assign(files, training.files);
         files["assets/training-host.js"] = fs.readFileSync(path.join(ROOT, "assets/training-host.js"), "utf8");
@@ -198,6 +203,8 @@ async function build({ source, passwords, keyFile, output = ROOT, companyAccount
     }
     for (const account of accounts) {
         const selected = tools.filter((tool) => account.role === "admin" || tool.access === "technician");
+        const calculator = wheel ? wheel.forAccount(account) : existingData.get(account.id)?.tools.find(tool => tool.id === WHEEL_ID);
+        if (calculator) selected.unshift(calculator);
         const packageInfo = training ? training.forAccount(account) : existingData.get(account.id)?.training;
         const plain = JSON.stringify({ version: 1, role: account.role, account: account.id, tools: selected, ...(packageInfo ? {training: packageInfo} : {}) });
         const key = ROLES.includes(account.id) ? keys.roles[account.id] : keys.accounts[account.id];

@@ -37,6 +37,39 @@ spacers plus 20 mm uses M8 × 45, again with 17.5 mm engagement. These limits
 are calculation inputs, not an
 independent verification of the hardware's thread strength or clearance.
 
+The top wheels carry a 20 mm spring directly under the wheel bracket, with the
+spacers below it, so they take 20 mm less in spacers than the fixed wheels. The
+bolt passes through the spring as well as the spacers, so the spring counts in the
+bolt clearance like the spacers it replaces and the top wheel bolt matches the fixed
+wheels. A set of 6 wheels has 2 sprung top wheels and a set of 9 has 3. The
+**Top Wheels (Sprung)** result gives the shorter spacer stack and its bolt, with the
+note that this is a starting point and adjustments may be needed. The chosen kit is used for
+the top wheels where it applies to the shorter stack; otherwise the original kit is
+used. The stack table has a column for each wheel type, and its 6 and 9 wheel columns
+count 4 fixed + 2 sprung and 6 fixed + 3 sprung wheels. When the fixed stack is
+shorter than the spring there are not enough spacers to remove, so the page says
+**Sprung wheel may not fit**, keeps the fixed-wheel result, and the totals count the
+fixed wheels only. The assembly panel draws a fixed wheel and a sprung top wheel. The
+spring is drawn from the STEP file's dimensions: 1.6 mm wire on a 10 mm coil (11.6 mm
+outside), 2.3 mm pitch, 20 mm long.
+
+Every wheel set takes two M8 bolts per wheel. **Bolts needed**, at the bottom of the
+spacer breakdown, lists the bolts for 6 wheels (system on its own) and 9 wheels (with
+the battery pack). Fixed and sprung wheels are combined when they take the same
+length and listed separately when they do not.
+
+The numbers that differ between CALSIS systems are kept in one JSON data block,
+`<script id="calsis-systems" type="application/json">`, rather than in the code.
+The block holds the offset, bolt thread, bolts per wheel, wheel stack, thread
+limits, spacer sizes, spring length, wheel sets and button picture. This public
+page carries the CALSIS 160 only. Logged-in accounts receive private copies with
+the same code and only their own systems in the block; that data is kept in the
+private repository. With one system the page shows no system choice. With two or
+more, a **System** button under **Back to Tools** opens picture cards in the order
+given, and the page opens on the first. Resting the mouse on a card shows a larger
+picture. `?system=<id>` opens a given system. A system with any measurement still
+`null` is shown greyed out as waiting for measurements and cannot be chosen.
+
 Supplied drawing dimensions: bracket width 63 mm, assembly height 31.9 mm,
 wheel diameter 29.8 mm, rectangular spacer width 63.5 mm. Individual spacer
 heights and thread engagement share one physical scale. The T-spacer drawing
@@ -66,7 +99,9 @@ origin/length and engagement, standard kits (90/100/144/180/200 mm examples),
 stacked standard T spacers, the single-custom-T rule, fixed custom top/bottom
 geometry, short T screws within the tapped section, selector thresholds and
 keyboard selection, custom validation and recovery, left-hand label placement,
-mobile and print layout, and retention of the original upload.
+mobile and print layout, retention of the original upload, the sprung top wheels,
+the bolts-needed list, the 160-only public data block, and the system button
+(using made-up test systems, so no private system data is needed).
 
 ## Stock Cut plan
 
@@ -119,7 +154,26 @@ that account's assigned tools. The duplicate viewer return bar is omitted so
 tools fill the space below the header. SS7 sees **SubSea7 Home Page** without
 an access-role subtitle. There is no public-tools menu link in the
 user-area navigation.
-Every account menu includes a link to the public CALSIS wheel spacer calculator.
+Named accounts with an assigned calculator open a private wheel tool in their
+account frame. Other accounts retain the public CALSIS 160 calculator link.
+
+The private wheel package lives in `TVCtech/tools-private/tools/calsis-wheel/`.
+Supply it on the first build with
+`python3 scripts/rebuild_staff.py --wheel-source /private/repo/tools/calsis-wheel`.
+The private key file retains that source path for later builds and password
+changes. The account policy controls the exact systems and order in each copy;
+unlisted accounts receive no private wheel tool. Missing or invalid private data
+stops the build before output changes. Never substitute the complete catalogue
+as a fallback.
+
+Each assigned copy embeds its selected system data and pictures, including SVG
+drawing assets. No private pictures or catalogue files are copied into public
+assets. Its internal Back button is hidden; the account header supplies Your
+tools and Logout. The common calculator skips address-bar updates inside its
+opaque frame, while standalone public links retain system query parameters.
+
+Optional encrypted account checks:
+`TVC_WHEEL_SOURCE=/private/repo/tools/calsis-wheel python3 -m unittest discover -s tests -p test_wheel_accounts_browser.py -v`.
 It opens in the same tab with an account-name return parameter, so Back to Your
 Tools restores that account even with session-only access. Public calculator
 visits retain their normal public-tools return link. No credentials enter the URL.

@@ -1,4 +1,6 @@
 """Real-browser checks for the dimensioned CALSIS wheel assembly diagram."""
+import json
+import re
 from pathlib import Path
 import unittest
 from zipfile import ZipFile
@@ -88,7 +90,7 @@ class WheelSpacerBrowserTests(unittest.TestCase):
                 page.locator('#assemblyPanel').screenshot(path='/tmp/wheel-spacer-desktop.png')
                 page.set_viewport_size({'width': 390, 'height': 844})
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
-                self.assertTrue(page.locator('.assembly-scroll').evaluate('e => e.scrollWidth <= e.clientWidth'))
+                self.assertTrue(page.locator('.assembly-scroll').first.evaluate('e => e.scrollWidth <= e.clientWidth'))
                 page.locator('#assemblyPanel').screenshot(path='/tmp/wheel-spacer-mobile.png')
                 page.emulate_media(media='print')
                 expect(page.locator('#assemblyPanel')).to_be_visible()
@@ -160,7 +162,7 @@ class WheelSpacerBrowserTests(unittest.TestCase):
                 expect(page.locator('#kitPanel')).to_be_hidden()
                 expect(page.locator('[data-kit=tee]')).to_be_disabled()
                 expect(page.locator('#boltValue')).to_have_text('M8 × 110')
-                expect(page.locator('.t-spacer')).to_have_count(0)
+                expect(page.locator('#assemblySvg .t-spacer')).to_have_count(0)
                 page.locator('#pipeDia').fill('341.3')
                 expect(page.locator('#kitPanel')).to_be_visible()
                 expect(page.locator('[data-kit="tee"]')).to_have_attribute('aria-pressed','true')
@@ -193,16 +195,16 @@ class WheelSpacerBrowserTests(unittest.TestCase):
                 page.locator('#pipeDia').fill('562.3')  # 200 mm stack
                 page.locator('[data-kit=tee]').click()
                 expect(page.locator('#boltValue')).to_have_text('M8 × 45')
-                expect(page.locator('.t-spacer')).to_have_count(2)
+                expect(page.locator('#assemblySvg .t-spacer')).to_have_count(2)
                 self.assertEqual(page.locator('#comboBody tr').nth(1).locator('td').all_text_contents(),
-                                 ['90 mm T','2','12','18'])
+                                 ['90 mm T','2','2','12','18'])
                 page.locator('[data-kit=custom]').click()
                 expect(page.locator('#customTeeFields')).to_be_visible()
                 page.locator('#customTeeHeight').fill('120')
                 expect(page.locator('#boltValue')).to_have_text('M8 × 100')
-                expect(page.locator('.t-spacer')).to_have_count(1)
+                expect(page.locator('#assemblySvg .t-spacer')).to_have_count(1)
                 self.assertEqual(page.locator('#comboBody tr').last.locator('td').all_text_contents(),
-                                 ['120 mm T','1','6','9'])
+                                 ['120 mm T','1','1','6','9'])
                 geometry=page.locator('#assemblySvg').evaluate('''svg=>{
                     const t=svg.querySelector('.t-spacer'),wheel=svg.querySelector('#wheelImage'),bolt=svg.querySelector('#boltShaft');
                     const a=(el,k)=>Number(el.getAttribute(k));
@@ -220,7 +222,7 @@ class WheelSpacerBrowserTests(unittest.TestCase):
                 page.locator('#pipeDia').fill('312.3')  # 75 mm stack
                 expect(page.locator('#kitPanel')).to_be_hidden()
                 expect(page.locator('#boltValue')).to_have_text('M8 × 100')
-                expect(page.locator('.t-spacer')).to_have_count(0)
+                expect(page.locator('#assemblySvg .t-spacer')).to_have_count(0)
                 page.locator('#pipeDia').fill('562.3')
                 expect(page.locator('#kitPanel')).to_be_visible()
                 expect(page.locator('#boltValue')).to_have_text('M8 × 100')
@@ -254,10 +256,154 @@ class WheelSpacerBrowserTests(unittest.TestCase):
                 page.locator('#pipeDia').fill('200') # stack too short for any T
                 expect(page.locator('#kitPanel')).to_be_hidden()
                 expect(page.locator('#boltValue')).to_have_text('M8 × 45')
-                expect(page.locator('.t-spacer')).to_have_count(0)
+                expect(page.locator('#assemblySvg .t-spacer')).to_have_count(0)
                 self.assertEqual(errors,[])
             finally:
                 browser.close()
+
+    def test_sprung_top_wheels_take_twenty_millimetres_less(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True)
+            try:
+                page = browser.new_page(viewport={'width': 1000, 'height': 1100})
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto((ROOT / 'Calsis160WheelSpacerCalc.html').as_uri())
+                rows = lambda: [row.locator('td').all_text_contents() for row in page.locator('#comboBody tr').all()]
+                # 40 mm fixed stack: the top wheels take 20 mm of spacers plus the 20 mm spring
+                # under the bracket. The bolt passes through both, so it matches the fixed wheels.
+                page.locator('#pipeDia').fill('242.3')
+                expect(page.locator('#boltValue')).to_have_text('M8 × 65')
+                expect(page.locator('#topWheelValue')).to_have_text('20 mm stack · M8 × 65')
+                expect(page.locator('#topWheelNote')).to_have_text('This is a starting point; adjustments may be needed.')
+                # 6 wheels are 4 fixed + 2 sprung; 9 wheels are 6 fixed + 3 sprung.
+                self.assertEqual(rows(), [['40 mm', '1', '0', '4', '6'], ['20 mm', '0', '1', '2', '3']])
+                # 90 mm fixed stack: 70 mm on the top wheels.
+                page.locator('#pipeDia').fill('342.3')
+                expect(page.locator('#topWheelValue')).to_have_text('70 mm stack · M8 × 110')
+                expect(page.locator('#topAssemblySummary')).to_have_text('20 mm spring + 70 mm actual stack · M8 × 110 · 12.5 mm engagement')
+                # The drawing puts the spring directly under the bracket and the spacers below it, on one scale.
+                geometry = page.locator('#topAssemblySvg').evaluate('''svg => {
+                    const a = (el, k) => Number(el.getAttribute(k));
+                    const wheel = svg.querySelector('#topWheelImage'), bolt = svg.querySelector('#topBoltShaft');
+                    const scale = a(wheel, 'width') / 63, spacers = [...svg.querySelectorAll('.spacer')];
+                    return {scale, bracketBottom: a(wheel, 'y') + 31.9 * scale, springs: svg.querySelectorAll('.spring-front').length,
+                            firstSpacer: a(spacers[0], 'y'), boltHeight: a(bolt, 'height')};
+                }''')
+                self.assertEqual(geometry['springs'], 1)
+                self.assertAlmostEqual(geometry['firstSpacer'] - geometry['bracketBottom'], 20 * geometry['scale'])
+                self.assertAlmostEqual(geometry['boltHeight'], 110 * geometry['scale'])
+                self.assertEqual(rows(), [['40 mm', '2', '1', '10', '15'], ['20 mm', '0', '1', '2', '3'],
+                                          ['10 mm', '1', '1', '6', '9']])
+                # Exactly the spring length: the top wheels need no spacers.
+                page.locator('#pipeDia').fill('202.3')
+                expect(page.locator('#topWheelValue')).to_have_text('0 mm stack · M8 × 45')
+                # Under the spring length the fixed result stands but the top wheel may not fit.
+                page.locator('#pipeDia').fill('180')
+                expect(page.locator('#boltValue')).to_have_text('M8 × 35')
+                expect(page.locator('#topWheelValue')).to_have_text('Sprung wheel may not fit')
+                expect(page.locator('#comboWheelNote')).to_contain_text('fixed wheels only')
+                expect(page.locator('#topAssemblySvg')).to_be_hidden()
+                self.assertEqual(rows()[0], ['5 mm', '1', '—', '4', '6'])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+    def test_public_page_offers_the_calsis_160_only(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True)
+            try:
+                page = browser.new_page(viewport={'width': 1000, 'height': 1100})
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                source = (ROOT / 'Calsis160WheelSpacerCalc.html').read_text(encoding='utf-8')
+                systems = json.loads(re.search(r'<script id="calsis-systems" type="application/json">(.*?)</script>', source, re.S).group(1))
+                self.assertEqual([system['id'] for system in systems], ['160'])
+                page.goto((ROOT / 'Calsis160WheelSpacerCalc.html').as_uri() + '?system=190')
+                expect(page.locator('#systemLabel')).to_have_text('CALSIS 160')
+                expect(page.locator('.system-picker')).to_be_hidden()
+                page.locator('#pipeDia').fill('242.3')
+                expect(page.locator('#spacerSizes')).to_have_text('S = D/2 − 81.15 · Spacer sizes: 40, 20, 10, 5, 3, 1 mm')
+                expect(page.locator('#comboWheelNote')).to_have_text('Totals count 4 fixed + 2 sprung wheels for 6, and 6 fixed + 3 sprung wheels for 9.')
+                self.assertEqual(page.locator('.wheel-set-heading').all_inner_texts(),
+                                 ['6 WHEELS\nsystem on its own', '9 WHEELS\nwith battery pack'])
+                # Two M8 bolts per wheel; the fixed and sprung top wheels take the same length here.
+                self.assertEqual(page.locator('#boltListItems li').all_inner_texts(),
+                                 ['6 wheels, system on its own\n12 × M8 × 65', '9 wheels, with battery pack\n18 × M8 × 65'])
+                # Under 20 mm the sprung top wheels may not fit, so only the fixed wheels' bolts are listed.
+                page.locator('#pipeDia').fill('190')
+                expect(page.locator('#boltListItems li').first).to_contain_text('8 × M8 × 40 (fixed wheels only)')
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+    def test_system_button_with_several_systems(self):
+        # Private copies carry more systems in the same data block. Made-up systems stand in for them here.
+        source = (ROOT / 'Calsis160WheelSpacerCalc.html').read_text(encoding='utf-8')
+        public_160 = json.loads(re.search(r'<script id="calsis-systems" type="application/json">(.*?)</script>', source, re.S).group(1))[0]
+        test_system = {**public_160, 'id': 'test-a', 'name': 'Test System A', 'offset': 100, 'threadDepth': 22}
+        waiting_system = {**public_160, 'id': 'test-b', 'name': 'Test System B', 'picture': None, 'offset': None}
+        block = '<script id="calsis-systems" type="application/json">' + json.dumps([public_160, waiting_system, test_system]) + '</script>'
+        variant = ROOT / '_test-several-systems.html'
+        variant.write_text(re.sub(r'<script id="calsis-systems" type="application/json">.*?</script>', lambda _: block, source, flags=re.S), encoding='utf-8')
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True)
+                try:
+                    page = browser.new_page(viewport={'width': 1000, 'height': 1100})
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    address = variant.as_uri()
+                    # Opens on the first system with the list closed; a system still waiting cannot be chosen.
+                    page.goto(address)
+                    expect(page.locator('#systemLabel')).to_have_text('CALSIS 160')
+                    expect(page.locator('.system-picker')).to_be_visible()
+                    expect(page.locator('#systemOptions')).to_be_hidden()
+                    page.locator('#systemButton').click()
+                    expect(page.locator('#systemButton')).to_have_attribute('aria-expanded', 'true')
+                    self.assertEqual([option.get_attribute('data-system') for option in page.locator('.system-option').all()], ['160', 'test-b', 'test-a'])
+                    expect(page.locator('.system-option[data-system="160"]')).to_have_attribute('aria-pressed', 'true')
+                    expect(page.locator('.system-option[data-system="test-b"]')).to_be_disabled()
+                    expect(page.locator('.system-option[data-system="test-b"]')).to_contain_text('Waiting for measurements')
+                    # Resting the mouse on a card with a picture shows a larger copy below it.
+                    expect(page.locator('.system-option[data-system="160"] .system-zoom')).to_be_hidden()
+                    page.locator('.system-option[data-system="160"]').hover()
+                    expect(page.locator('.system-option[data-system="160"] .system-zoom img')).to_be_visible()
+                    page.keyboard.press('Escape')
+                    expect(page.locator('#systemOptions')).to_be_hidden()
+
+                    # A link to a system still waiting opens the first system and says why.
+                    page.goto(address + '?system=test-b')
+                    expect(page.locator('#systemLabel')).to_have_text('CALSIS 160')
+                    expect(page.locator('#systemMessage')).to_have_text('The Test System B is waiting for measurements, so this page shows the CALSIS 160.')
+
+                    # Choosing a system changes the formula and results, and puts it in the address.
+                    page.goto(address)
+                    page.locator('#systemButton').click()
+                    page.locator('.system-option[data-system="test-a"]').click()
+                    expect(page.locator('#systemLabel')).to_have_text('Test System A')
+                    expect(page).to_have_title('Spacer & Bolt Calculator · Test System A')
+                    expect(page.locator('#systemOptions')).to_be_hidden()
+                    self.assertIn('system=test-a', page.url)
+                    page.locator('#pipeDia').fill('240')
+                    expect(page.locator('#spacerValue')).to_have_text('20.00 mm')
+                    expect(page.locator('#spacerSizes')).to_have_text('S = D/2 − 100 · Spacer sizes: 40, 20, 10, 5, 3, 1 mm')
+                    expect(page.locator('#boltListItems li').first).to_contain_text('12 × M8 × 45')
+                    page.goto(address + '?system=test-a')
+                    expect(page.locator('#systemLabel')).to_have_text('Test System A')
+                    expect(page.locator('#systemMessage')).to_be_hidden()
+
+                    # Back to the first system removes the parameter, so the plain link stays the default.
+                    page.locator('#systemButton').click()
+                    page.locator('.system-option[data-system="160"]').click()
+                    page.locator('#pipeDia').fill('272')
+                    expect(page.locator('#spacerValue')).to_have_text('54.85 mm')
+                    self.assertNotIn('system=', page.url)
+                    self.assertEqual(errors, [])
+                finally:
+                    browser.close()
+        finally:
+            variant.unlink()
 
     def test_original_reference_upload_retains_spacer_sources(self):
         with ZipFile(ROOT / 'assets/calsis-wheel/reference-images.zip') as archive:
