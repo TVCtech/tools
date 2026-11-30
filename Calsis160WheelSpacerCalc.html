@@ -46,6 +46,31 @@
     }
     .back-button:hover { border-color: var(--accent); transform: translateY(-1px); }
 
+    /* System choice: a button under Back to Tools that opens one card per CALSIS system */
+    .system-picker { margin-top: 10px; }
+    .system-button { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; color: var(--text); font: inherit; font-size: 0.9rem; cursor: pointer; transition: border-color 0.15s; }
+    .system-button:hover, .system-button[aria-expanded="true"] { border-color: var(--accent); }
+    .system-button strong { color: var(--accent); }
+    .system-button:focus-visible, .system-option:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .system-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .system-option { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border: 2px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); font: inherit; cursor: pointer; }
+    .system-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .system-option:hover:not(:disabled) { border-color: var(--accent); }
+    .system-option:disabled { opacity: .55; cursor: default; }
+    .system-picture { width: 100%; height: 72px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #eef1f5; color: #94a3b8; font-weight: 700; font-size: 1.3rem; overflow: hidden; }
+    .system-picture img { width: 100%; height: 100%; object-fit: contain; }
+    .system-option strong { font-size: .85rem; }
+    .system-option span { font-size: .75rem; color: var(--muted); text-align: center; }
+    /* Larger picture when the mouse rests on a card (only on devices that can hover) */
+    .system-options { position: relative; }
+    .system-zoom { display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 20;
+      width: min(570px, 100%); padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); pointer-events: none; }
+    .system-zoom img { display: block; width: 100%; height: auto; }
+    @media (hover: hover) {
+      .system-option:hover .system-zoom, .system-option:focus-visible .system-zoom { display: block; }
+    }
+    .system-message { margin-top: 8px; font-size: .85rem; color: #92400e; }
+
     .page-header { margin-bottom: 24px; }
     .site-label {
       font-size: 0.75rem;
@@ -136,6 +161,10 @@
     .result-card.success .result-value { color: #15803d; }
     .result-card.error   .result-value { color: #dc2626; }
     .result-card.info    .result-value { color: #1d4ed8; }
+    .result-card.info    .result-note  { color: #1e40af; }
+    /* The sprung top wheel result holds a stack and a bolt, so it is smaller and may wrap */
+    #topWheelValue { font-size: 1.6rem; }
+    #topWheelValue span { white-space: nowrap; }
 
     .result-note {
       margin-top: 8px;
@@ -221,8 +250,9 @@
       border-bottom: 1px solid #f1f5f9;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-    td:last-child { text-align: right; font-weight: 600; }
-    td:nth-child(3) { text-align: center; font-weight: 600; }
+    td:last-child, th:last-child { text-align: right; }
+    td:nth-child(n+2), th:nth-child(n+2) { text-align: center; }
+    td:nth-child(n+4) { font-weight: 600; }
     tr:last-child td { border-bottom: none; }
     tr.combo-row-used td:first-child { border-left: 3px solid #4caf50; }
     tr.combo-row-used td { background: #f0fdf4; }
@@ -259,23 +289,52 @@
     .assembly-title { font-size: 1.05rem; margin-bottom: 4px; }
     .assembly-note { font-size: .85rem; color: var(--muted); }
     .assembly-scroll { overflow-x: auto; }
-    #assemblySvg { display: block; width: 100%; }
-    #assemblySvg text { font-family: inherit; fill: #334155; font-size: var(--assembly-label-size, 14px); }
-    #assemblySvg .dimension { fill: none; stroke: #64748b; stroke-width: 1; }
-    #assemblySvg .engagement { stroke: #2563eb; }
-    #assemblySvg .engagement-label { fill: #1d4ed8; }
-    #assemblySvg .spacer { stroke: #626978; stroke-width: .8; }
-    #assemblySvg .spacer-label { font-size: var(--assembly-label-size, 14px); }
+    .assembly-svg { display: block; width: 100%; }
+    .assembly-svg text { font-family: inherit; fill: #334155; font-size: var(--assembly-label-size, 14px); }
+    .assembly-svg .dimension { fill: none; stroke: #64748b; stroke-width: 1; }
+    .assembly-svg .engagement { stroke: #2563eb; }
+    .assembly-svg .engagement-label { fill: #1d4ed8; }
+    .assembly-svg .spacer { stroke: #626978; stroke-width: .8; }
+    .assembly-svg .spacer-label { font-size: var(--assembly-label-size, 14px); }
     .assembly-key { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; font-size: .8rem; }
     .assembly-key span { background: #f1f5f9; padding: 3px 8px; border-radius: 4px; }
+    /* Fixed wheels on the left, sprung top wheels on the right, each result card above its drawing.
+       On a narrower screen they follow one another: fixed card, fixed drawing, top card, top drawing. */
+    .wheel-columns { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; }
+    @media (min-width: 1000px) {
+      .wheel-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas: "fixed-card top-card" "fixed-drawing top-drawing";
+        width: 960px; margin-left: calc((100% - 960px) / 2);
+      }
+      #boltCard { grid-area: fixed-card; }
+      #assemblyPanel { grid-area: fixed-drawing; }
+      #topWheelCard { grid-area: top-card; }
+      #topAssemblyPanel { grid-area: top-drawing; }
+    }
+    .wheel-set-heading small { display: block; font-size: .65rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+    .bolt-list { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .bolt-list-title { font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .bolt-list ul { list-style: none; display: grid; gap: 4px; }
+    .bolt-list li { display: flex; justify-content: space-between; gap: 12px; font-size: .95rem; }
+    .bolt-list li strong { font-family: inherit; }
+    /* The sprung top wheel advice is important: show it as a callout, not small print */
+    #topWheelCard .result-note { margin-top: 12px; padding: 10px 12px; border-left: 4px solid #d97706; border-radius: 6px; background: #fef3c7; color: #78350f; font-size: 1rem; font-weight: 600; }
+    #boltCard .result-label, #topWheelCard .result-label { font-size: 0.95rem; letter-spacing: 0.08em; }
+    .assembly-svg .spring-front { fill: none; stroke: #5b6170; stroke-linecap: round; }
+    .assembly-svg .spring-back { fill: none; stroke: #9aa0ab; stroke-linecap: round; }
     @media (max-width: 480px) {
+      table { font-size: 0.8rem; }
+      th { padding: 6px 4px; font-size: 0.65rem; letter-spacing: 0; }
+      td { padding: 8px 4px; }
       .kit-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .system-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media print {
       .top-bar { display: none; }
       .assembly-scroll { overflow: visible; }
-      #assemblySvg { min-width: 0; }
-      #assemblyPanel { break-inside: avoid; }
+      .assembly-svg { min-width: 0; }
+      #assemblyPanel, #topAssemblyPanel { break-inside: avoid; }
     }
   </style>
 </head>
@@ -284,10 +343,15 @@
 
   <div class="top-bar">
     <a class="back-button" href="https://tvctech.github.io/tools/index.html">← Back to Tools</a>
+    <div class="system-picker">
+      <button type="button" class="system-button" id="systemButton" aria-expanded="false" aria-controls="systemOptions">System: <strong id="systemButtonName">CALSIS 160</strong> <span aria-hidden="true">▾</span></button>
+      <div class="system-options" id="systemOptions" hidden></div>
+      <p class="system-message" id="systemMessage" role="status" hidden></p>
+    </div>
   </div>
 
   <div class="page-header">
-    <div class="site-label">CALSIS 160</div>
+    <div class="site-label" id="systemLabel">CALSIS 160</div>
     <h1>Spacer &amp; Bolt Calculator</h1>
     <p class="subtitle">Enter the pipe internal diameter to calculate spacer size, bolt length, and spacer stack.</p>
   </div>
@@ -340,35 +404,97 @@
       <thead>
         <tr>
           <th>Spacer Size</th>
-          <th>Qty (1 wheel)</th>
-          <th style="text-align:center;">Qty (6 wheels)</th>
-          <th style="text-align:right;">Qty (9 wheels)</th>
+          <th>Fixed wheel</th>
+          <th>Sprung top wheel</th>
+          <th class="wheel-set-heading">6 wheels<small>system on its own</small></th>
+          <th class="wheel-set-heading">9 wheels<small>with battery pack</small></th>
         </tr>
       </thead>
       <tbody id="comboBody"></tbody>
     </table>
+    <p class="combo-note" id="comboWheelNote"></p>
+    <div class="bolt-list" id="boltList" hidden>
+      <div class="bolt-list-title">Bolts needed</div>
+      <ul id="boltListItems"></ul>
+    </div>
   </div>
 
+  <!-- Fixed wheels and sprung top wheels: side by side on a wide screen, one after the other on a phone -->
+  <div class="wheel-columns">
   <!-- Bolt result -->
   <div class="result-card" id="boltCard">
-    <div class="result-label">M8 Bolt Length</div>
+    <div class="result-label" id="boltLabel">M8 Bolt Length (Fixed Wheels)</div>
     <div class="result-value" id="boltValue">—</div>
     <div id="boltRange" style="display:none;"></div>
     <div class="result-note" id="boltNote" style="display:none;"></div>
   </div>
 
   <section class="panel" id="assemblyPanel" hidden aria-labelledby="assemblyHeading">
-    <h2 class="assembly-title" id="assemblyHeading">Wheel, spacer &amp; bolt assembly</h2>
+    <h2 class="assembly-title" id="assemblyHeading">Fixed wheels: spacer &amp; bolt assembly</h2>
     <p class="assembly-note" id="assemblySummary"></p>
     <div class="assembly-scroll">
-      <svg id="assemblySvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="assemblySvgTitle assemblySvgDesc"></svg>
+      <svg id="assemblySvg" class="assembly-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="assemblySvgTitle assemblySvgDesc"></svg>
     </div>
     <div class="assembly-key" id="assemblyKey"></div>
   </section>
 
+  <!-- Sprung top wheel result -->
+  <div class="result-card" id="topWheelCard">
+    <div class="result-label">Top Wheels (Sprung)</div>
+    <div class="result-value" id="topWheelValue">—</div>
+    <div class="result-note" id="topWheelNote" style="display:none;"></div>
+  </div>
+
+  <section class="panel" id="topAssemblyPanel" hidden aria-labelledby="topAssemblyHeading">
+    <h2 class="assembly-title" id="topAssemblyHeading">Sprung top wheels: spring, spacer &amp; bolt assembly</h2>
+    <p class="assembly-note" id="topAssemblySummary"></p>
+    <div class="assembly-scroll">
+      <svg id="topAssemblySvg" class="assembly-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="topAssemblySvgTitle topAssemblySvgDesc"></svg>
+    </div>
+    <div class="assembly-key" id="topAssemblyKey"></div>
+  </section>
+  </div>
+
   <div class="footer-note" id="spacerSizes">S = D/2 − 81.15 &nbsp;·&nbsp; Spacer sizes: 40, 20, 10, 5, 3, 1 mm</div>
 
 </div>
+
+<script id="calsis-systems" type="application/json">
+[
+  {
+    "id": "160",
+    "name": "CALSIS 160",
+    "picture": "assets/calsis-wheel/calsis-160-button-v2.webp",
+    "offset": 81.15,
+    "boltThread": "M8",
+    "boltsPerWheel": 2,
+    "wheelStack": 7.5,
+    "threadDepth": 22,
+    "minimumEngagement": 5,
+    "spacerSizes": [
+      40,
+      20,
+      10,
+      5,
+      3,
+      1
+    ],
+    "springLength": 20,
+    "wheelSets": [
+      {
+        "wheels": 6,
+        "sprung": 2,
+        "label": "system on its own"
+      },
+      {
+        "wheels": 9,
+        "sprung": 3,
+        "label": "with battery pack"
+      }
+    ]
+  }
+]
+</script>
 
 <script>
   // Returning in the same tab retains a session-only login as well as remembered access.
@@ -380,11 +506,48 @@
       returnLink.textContent = "← Back to Your Tools";
     }
   })();
-  const OFFSET         = 81.15;
-  const WHEEL_STACK    = 7.5;
-  const THREAD_DEPTH   = 22;
-  const MIN_ENGAGEMENT = 5;
-  const SPACER_SIZES   = [40, 20, 10, 5, 3, 1];
+  // The systems this page offers come from the data block above (id "calsis-systems"). The public page
+  // carries the CALSIS 160 only. The full list is kept privately, and each account's copy carries only the
+  // systems that account has. Fields: offset (S = D/2 − offset), boltThread, boltsPerWheel, wheelStack (wheel
+  // and bracket height the bolt passes through), threadDepth and minimumEngagement (thread limits),
+  // spacerSizes, springLength (the sprung top wheels take this much less in spacers), wheelSets
+  // [{ wheels, sprung, label }] and picture. A system with a measurement still null is listed as waiting
+  // for measurements. The first entry is the one the page opens on.
+  const SYSTEMS = JSON.parse(document.getElementById('calsis-systems').textContent);
+  const DEFAULT_SYSTEM_ID = SYSTEMS[0].id;
+  const SYSTEM_ORDER = SYSTEMS.map(system => system.id);
+  const systemIsReady = system => ['offset', 'boltsPerWheel', 'wheelStack', 'threadDepth', 'minimumEngagement', 'spacerSizes', 'springLength']
+    .every(field => system[field] !== null && system[field] !== undefined);
+
+  let activeSystem, OFFSET, WHEEL_STACK, THREAD_DEPTH, MIN_ENGAGEMENT, SPACER_SIZES, SPRING_LENGTH, WHEEL_SETS, BOLT_THREAD;
+  function applySystem(system) {
+    activeSystem = system;
+    ({ offset: OFFSET, wheelStack: WHEEL_STACK, threadDepth: THREAD_DEPTH, minimumEngagement: MIN_ENGAGEMENT,
+       spacerSizes: SPACER_SIZES, springLength: SPRING_LENGTH, wheelSets: WHEEL_SETS, boltThread: BOLT_THREAD } = system);
+    document.title = `Spacer & Bolt Calculator · ${system.name}`;
+    document.getElementById('systemLabel').textContent = system.name;
+    document.getElementById('systemButtonName').textContent = system.name;
+    document.getElementById('boltLabel').textContent = `${BOLT_THREAD} Bolt Length (Fixed Wheels)`;
+    document.getElementById('spacerSizes').textContent = formulaLine();
+    document.querySelectorAll('.wheel-set-heading').forEach(heading => heading.remove());
+    document.querySelector('#comboPanel thead tr').insertAdjacentHTML('beforeend', WHEEL_SETS.map(({ wheels, label }) =>
+      `<th class="wheel-set-heading">${wheels} wheels<small>${label}</small></th>`).join(''));
+    renderSystemOptions();
+  }
+  function formulaLine(extraSizes = '') {
+    return `S = D/2 − ${OFFSET} · Spacer sizes: ${extraSizes}${SPACER_SIZES.join(', ')} mm`;
+  }
+  function renderSystemOptions() {
+    document.getElementById('systemOptions').innerHTML = SYSTEM_ORDER.map(id => {
+      const system = SYSTEMS.find(entry => entry.id === id);
+      const ready = systemIsReady(system);
+      const picture = system.picture ? `<img src="${system.picture}" alt="">` : system.name.replace('CALSIS ', '');
+      return `<button type="button" class="system-option" data-system="${system.id}" aria-pressed="${system === activeSystem}"${ready ? '' : ' disabled'}>
+        <span class="system-picture" aria-hidden="true">${picture}</span>
+        <strong>${system.name}</strong>${ready ? '' : '<span>Waiting for measurements</span>'}${system.picture ? `<span class="system-zoom" aria-hidden="true"><img src="${system.picture}" alt=""></span>` : ''}
+      </button>`;
+    }).join('');
+  }
   let selectedKit = 'original';
   const spacerName = item => `${item.size} mm${item.type === 'tee' ? ' T' : ''}`;
 
@@ -422,6 +585,43 @@
     return { combo, rounded, decimal: targetMm - rounded, kit: effectiveKit, teeHeight };
   }
 
+  // Bolt for a stack, by the existing rules: at least MIN_ENGAGEMENT of thread,
+  // and no more than THREAD_DEPTH. Only blocks above an uppermost T are passed through.
+  function boltFor(rounded, teeHeight) {
+    const clearance = WHEEL_STACK + rounded - teeHeight;
+    const minBolt   = roundUp(clearance + MIN_ENGAGEMENT);
+    const maxBolt   = roundDown(clearance + THREAD_DEPTH);
+    const noFit     = minBolt > maxBolt;
+    return { clearance, minBolt, maxBolt, noFit, recommended: noFit ? null : maxBolt };
+  }
+
+  // The sprung top wheel's stack: SPRING_LENGTH less than the fixed wheels.
+  // Uses the chosen kit where it applies to the shorter stack, otherwise the original kit.
+  function getTopWheelStack(fixedRounded, kit, customHeight) {
+    const topRounded = fixedRounded - SPRING_LENGTH;
+    if (topRounded < 0) return null;
+    try {
+      return getSpacerStack(topRounded, kit, customHeight);
+    } catch (error) {
+      return getSpacerStack(topRounded, 'original');
+    }
+  }
+
+  // Bolts for each wheel set: fixed wheels and sprung top wheels, combined when they take the same length.
+  // With no top wheel bolt (sprung wheel may not fit), only the fixed wheels are counted.
+  function showBoltList(fixedLength, topLength) {
+    const perWheel = activeSystem.boltsPerWheel;
+    const bolt = (count, length) => `${count} × ${BOLT_THREAD} × ${length}`;
+    document.getElementById('boltListItems').innerHTML = WHEEL_SETS.map(({ wheels, sprung, label }) => {
+      const fixedCount = (wheels - sprung) * perWheel, topCount = sprung * perWheel;
+      const parts = topLength === null ? [bolt(fixedCount, fixedLength) + ' (fixed wheels only)']
+        : topLength === fixedLength ? [bolt(fixedCount + topCount, fixedLength)]
+        : [bolt(fixedCount, fixedLength), bolt(topCount, topLength)];
+      return `<li><span>${wheels} wheels, ${label}</span><strong>${parts.join(' + ')}</strong></li>`;
+    }).join('');
+    document.getElementById('boltList').hidden = false;
+  }
+
   function teeDrawing(item, x, y, width, height) {
     const attributes = `class="spacer t-spacer" data-mm="${item.size}" data-type="tee" x="${x}" y="${y}" width="${width}" height="${height}"`;
     if (item.size === 90) {
@@ -436,29 +636,59 @@
     </svg>`;
   }
 
-  function drawAssembly({ combo, stack, bolt, engagement, teeHeight = 0 }) {
+  // Side view of a spring of SPRING_LENGTH around the bolt, directly under the bracket.
+  // Measured from the STEP file: 1.6 mm wire on a 10 mm coil (11.6 mm outside), 2.3 mm pitch.
+  const SPRING_WIRE = 1.6, SPRING_COIL = 10, SPRING_PITCH = 2.3;
+  function springDrawing(centreX, springTop, scale) {
+    const half = SPRING_COIL / 2 * scale, wire = SPRING_WIRE * scale, pitch = SPRING_PITCH * scale;
+    const first = springTop + wire / 2, last = springTop + SPRING_LENGTH * scale - wire / 2;
+    let back = '', front = '';
+    for (let y = first; y < last - 0.01; y += pitch) {
+      const middle = Math.min(y + pitch / 2, last), end = Math.min(y + pitch, last);
+      front += `M ${centreX - half} ${y} L ${centreX + half} ${middle} `;
+      back += `M ${centreX + half} ${middle} L ${centreX - half} ${end} `;
+    }
+    return {
+      back: `<path class="spring-back" d="${back}" stroke-width="${wire}"/>`,
+      front: `<path class="spring-front" data-mm="${SPRING_LENGTH}" d="${front}" stroke-width="${wire}"/>`
+    };
+  }
+
+  // target 'assembly' draws the fixed wheel; 'topAssembly' draws the sprung top wheel, whose
+  // spring (spring mm) sits directly under the bracket with the spacers below it.
+  function drawAssembly({ combo, stack, bolt, engagement, teeHeight = 0, spring = 0, target = 'assembly' }) {
+    const id = name => target === 'assembly' ? name : 'top' + name[0].toUpperCase() + name.slice(1);
     // Owner's dimensioned CAD: 63 mm bracket, 31.9 mm overall height,
     // 29.8 mm wheel and 63.5 mm rectangular spacer blocks. Bolt centre is
     // 9 mm from the bracket's left edge, registered to the supplied capture.
-    const svg = document.getElementById('assemblySvg');
-    document.getElementById('assemblyPanel').hidden = false;
+    const svg = document.getElementById(`${target}Svg`);
+    svg.style.display = '';
+    document.getElementById(`${target}Panel`).hidden = false;
     // SVG font sizes are drawing units. Compensate for the displayed scale
     // so labels remain 14 CSS pixels, including on a narrow phone screen.
     const displayScale = svg.getBoundingClientRect().width / 615 || 1;
     const labelSize = 14 / displayScale;
     const labelSpacing = 18 / displayScale;
     svg.style.setProperty('--assembly-label-size', `${labelSize}px`);
-    const scale = Math.min(3.0, 410 / (31.9 + stack + (teeHeight ? 0 : engagement)));
+    const scale = Math.min(3.0, 410 / (31.9 + spring + stack + (teeHeight ? 0 : engagement)));
     const x = 200, top = 36, bracketBottom = top + 31.9 * scale;
     const seat = bracketBottom - WHEEL_STACK * scale;
-    const stackBottom = bracketBottom + stack * scale;
+    const spacerTop = bracketBottom + spring * scale;
+    const stackBottom = spacerTop + stack * scale;
     const threadEntry = stackBottom - teeHeight * scale;
     const boltEnd = threadEntry + engagement * scale;
     const boltX = x + 5 * scale;
     const fmt = value => Number(value.toFixed(2)).toString();
     const dimension = (dx, start, end, colour = '') => `
       <path class="dimension ${colour}" d="M ${dx} ${start} V ${end} M ${dx - 4} ${start} H ${dx + 4} M ${dx - 4} ${end} H ${dx + 4}"/>`;
-    let blocks = '', labels = '', cursor = bracketBottom, previousLabel = -Infinity;
+    let blocks = '', labels = '', cursor = spacerTop, previousLabel = -Infinity;
+    const springParts = spring ? springDrawing(boltX + 4 * scale, bracketBottom, scale) : { back: '', front: '' };
+    if (spring) {
+      const centre = bracketBottom + spring * scale / 2;
+      labels += `<path class="dimension" d="M ${boltX + 4 * scale + SPRING_COIL / 2 * scale + 2} ${centre} H 400 L 410 ${centre}"/>
+        <text class="spacer-label" x="415" y="${centre + 4}">${spring} mm spring</text>`;
+      previousLabel = centre;
+    }
     const pieceCount = combo.reduce((total, item) => total + item.count, 0);
     // Preserve calculator results for arbitrarily large entries without adding
     // millions of SVG nodes. Such a stack is better described by its quantities.
@@ -471,7 +701,7 @@
           const labelY = Math.max(centre, previousLabel + labelSpacing);
           blocks += item.type === 'tee'
             ? teeDrawing(item, x - .25 * scale, cursor, 63.5 * scale, height)
-            : `<rect class="spacer" data-mm="${size}" x="${x - .25 * scale}" y="${cursor}" width="${63.5 * scale}" height="${height}" fill="url(#spacerMetal)"/>`;
+            : `<rect class="spacer" data-mm="${size}" x="${x - .25 * scale}" y="${cursor}" width="${63.5 * scale}" height="${height}" fill="url(#${id('spacerMetal')})"/>`;
           labels += `<path class="dimension" d="M ${x + 63.25 * scale + 2} ${centre} H 400 L 410 ${labelY}"/>
             <text class="spacer-label" x="415" y="${labelY + 4}">${spacerName(item)}</text>`;
           cursor += height;
@@ -479,7 +709,7 @@
         }
       }
     } else {
-      blocks = `<rect class="spacer" x="${x - .25 * scale}" y="${bracketBottom}" width="${63.5 * scale}" height="${(stack - teeHeight) * scale}" fill="url(#spacerMetal)"/>`;
+      blocks = `<rect class="spacer" x="${x - .25 * scale}" y="${spacerTop}" width="${63.5 * scale}" height="${(stack - teeHeight) * scale}" fill="url(#${id('spacerMetal')})"/>`;
       if (teeHeight) blocks += `<rect class="spacer" x="${x - .25 * scale}" y="${threadEntry}" width="${63.5 * scale}" height="${teeHeight * scale}" fill="#727986"/>`;
     }
     const engagementX = 180;
@@ -489,33 +719,34 @@
     svg.setAttribute('viewBox', `0 0 615 ${Math.max(stackBottom + 32, boltEnd + 32, previousLabel + labelSpacing + 10)}`);
     svg.dataset.threadEntry = threadEntry;
     svg.innerHTML = `
-      <title id="assemblySvgTitle">${stack} mm spacer stack with M8 × ${bolt} bolt</title>
-      <desc id="assemblySvgDesc">Side view of the supplied wheel and bracket, ${pieceCount} spacer blocks, and ${fmt(engagement)} mm of thread engagement ${teeHeight ? 'inside the uppermost T spacer' : 'below the stack'}. ${detailed ? '' : 'Individual blocks omitted at this stack size; see quantities.'}</desc>
+      <title id="${target}SvgTitle">${spring ? `${spring} mm spring and ` : ''}${stack} mm spacer stack with ${BOLT_THREAD} × ${bolt} bolt</title>
+      <desc id="${target}SvgDesc">Side view of the supplied wheel and bracket, ${spring ? `a ${spring} mm spring under the bracket, ` : ''}${pieceCount} spacer blocks, and ${fmt(engagement)} mm of thread engagement ${teeHeight ? 'inside the uppermost T spacer' : 'below the stack'}. ${detailed ? '' : 'Individual blocks omitted at this stack size; see quantities.'}</desc>
       <defs>
-        <linearGradient id="spacerMetal"><stop offset="0" stop-color="#858c9a"/><stop offset=".45" stop-color="#abb1bc"/><stop offset="1" stop-color="#8b929f"/></linearGradient>
-        <pattern id="boltThread" patternUnits="userSpaceOnUse" x="${boltX}" y="${seat}" width="${8 * scale}" height="${20 * scale}">
+        <linearGradient id="${id('spacerMetal')}"><stop offset="0" stop-color="#858c9a"/><stop offset=".45" stop-color="#abb1bc"/><stop offset="1" stop-color="#8b929f"/></linearGradient>
+        <pattern id="${id('boltThread')}" patternUnits="userSpaceOnUse" x="${boltX}" y="${seat}" width="${8 * scale}" height="${20 * scale}">
           <image href="assets/calsis-wheel/thread-20mm.png" width="${8 * scale}" height="${20 * scale}" preserveAspectRatio="none"/>
         </pattern>
       </defs>
-      <rect id="boltShaft" x="${boltX}" y="${seat}" width="${8 * scale}" height="${bolt * scale}" fill="url(#boltThread)"/>
+      ${springParts.back}
+      <rect id="${id('boltShaft')}" x="${boltX}" y="${seat}" width="${8 * scale}" height="${bolt * scale}" fill="url(#${id('boltThread')})"/>
       <g>
         ${blocks}
-        <image id="wheelImage" href="assets/calsis-wheel/wheel-bracket.png" x="${x}" y="${top}" width="${63 * scale}" height="${31.9 * scale}" preserveAspectRatio="none"/>
+        ${springParts.front}
+        <image id="${id('wheelImage')}" href="assets/calsis-wheel/wheel-bracket.png" x="${x}" y="${top}" width="${63 * scale}" height="${31.9 * scale}" preserveAspectRatio="none"/>
       </g>
       ${labels}
       ${dimension(24, seat, boltEnd)}
-      <text text-anchor="middle" transform="translate(18 ${(seat + boltEnd) / 2}) rotate(-90)">M8 × ${bolt}</text>
-      ${stack > 0 ? dimension(570, bracketBottom, stackBottom) : ''}
-      ${stack > 0 ? `<text text-anchor="middle" transform="translate(589 ${(bracketBottom + stackBottom) / 2}) rotate(-90)">${stack} mm stack</text>` : ''}
+      <text text-anchor="middle" transform="translate(18 ${(seat + boltEnd) / 2}) rotate(-90)">${BOLT_THREAD} × ${bolt}</text>
+      ${stack > 0 ? dimension(570, spacerTop, stackBottom) : ''}
+      ${stack > 0 ? `<text text-anchor="middle" transform="translate(589 ${(spacerTop + stackBottom) / 2}) rotate(-90)">${stack} mm stack</text>` : ''}
       <path class="dimension engagement" d="M ${engagementOrigin} ${threadEntry} H ${engagementX - 4} M ${engagementOrigin} ${boltEnd} H ${engagementX - 4}"/>
       ${dimension(engagementX, threadEntry, boltEnd, 'engagement')}
       <text class="engagement-label" text-anchor="end" x="${engagementLabelX}" y="${engagementLabelY}">${fmt(engagement)} mm</text>
       <text class="engagement-label" text-anchor="end" x="${engagementLabelX}" y="${engagementLabelY + labelSpacing}">${teeHeight ? 'in T spacer' : 'engagement'}</text>`;
-    document.getElementById('assemblySummary').textContent = `${stack} mm actual stack · M8 × ${bolt} · ${fmt(engagement)} mm engagement`;
-    document.getElementById('assemblyKey').innerHTML = combo.length
+    document.getElementById(`${target}Summary`).textContent = `${spring ? `${spring} mm spring + ` : ''}${stack} mm actual stack · ${BOLT_THREAD} × ${bolt} · ${fmt(engagement)} mm engagement`;
+    document.getElementById(`${target}Key`).innerHTML = combo.length
       ? combo.map(item => `<span>${item.count} × ${spacerName(item)}</span>`).join('')
       : '<span>No spacers</span>';
-    document.getElementById('assemblyPanel').hidden = false;
   }
 
   function calculate() {
@@ -533,16 +764,27 @@
     const boltValue   = document.getElementById('boltValue');
     const boltRange   = document.getElementById('boltRange');
     const boltNote    = document.getElementById('boltNote');
+    const topWheelCard  = document.getElementById('topWheelCard');
+    const topWheelValue = document.getElementById('topWheelValue');
+    const topWheelNote  = document.getElementById('topWheelNote');
 
     // Reset
     spacerCard.className  = 'result-card';
     boltCard.className    = 'result-card';
+    topWheelCard.className = 'result-card';
+    topWheelValue.textContent = '—';
+    topWheelNote.style.display = 'none';
     spacerNote.style.display = 'none';
     boltNote.style.display   = 'none';
     boltRange.style.display  = 'none';
     comboPanel.style.display = 'none';
+    document.getElementById('boltList').hidden = true;
     document.getElementById('assemblyPanel').hidden = true;
+    document.getElementById('topAssemblyPanel').hidden = true;
     document.getElementById('assemblySvg').innerHTML = '';
+    document.getElementById('topAssemblySvg').innerHTML = '';
+    document.getElementById('topAssemblySummary').textContent = '';
+    document.getElementById('topAssemblyKey').innerHTML = '';
     document.getElementById('kitPanel').hidden = true;
     const customError = document.getElementById('customTeeError');
     customError.hidden = true;
@@ -593,7 +835,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.kit === kit));
     }
     const teeSize = combo.find(item => item.type === 'tee')?.size;
-    document.getElementById('spacerSizes').textContent = `S = D/2 − 81.15 · Spacer sizes: ${kit === 'plain' ? '90, ' : teeSize ? `${teeSize} mm T + ` : ''}40, 20, 10, 5, 3, 1 mm`;
+    document.getElementById('spacerSizes').textContent = formulaLine(kit === 'plain' ? '90, ' : teeSize ? `${teeSize} mm T + ` : '');
     comboPanel.style.display = 'block';
     comboTarget.textContent  = rounded + ' mm actual stack';
     if (Math.abs(decimal) >= 0.01) {
@@ -602,21 +844,52 @@
       comboNote.textContent = '';
     }
 
-    comboBody.innerHTML = combo.map(item => `
+    // Sprung top wheels: SPRING_LENGTH less in spacers. If the stack is shorter than the spring
+    // there are not enough spacers to take out, so the top wheel may not fit.
+    const topStack = getTopWheelStack(rounded, kit, Number(document.getElementById('customTeeHeight').value));
+    const quantities = new Map();
+    for (const item of combo) quantities.set(spacerName(item), { item, fixed: item.count, top: 0 });
+    for (const item of topStack ? topStack.combo : []) {
+      const row = quantities.get(spacerName(item)) || { item, fixed: 0, top: 0 };
+      row.top = item.count;
+      quantities.set(spacerName(item), row);
+    }
+    // Largest spacers first, T spacers last, as in the stack order
+    const rows = [...quantities.values()].sort((a, b) => (a.item.type === 'tee') - (b.item.type === 'tee') || b.item.size - a.item.size);
+    comboBody.innerHTML = rows.map(({ item, fixed, top }) => `
       <tr class="combo-row-used">
         <td><strong>${spacerName(item)}</strong></td>
-        <td>${item.count}</td>
-        <td style="text-align:center;">${item.count * 6}</td>
-        <td>${item.count * 9}</td>
+        <td>${fixed}</td>
+        <td>${topStack ? top : '—'}</td>
+        ${WHEEL_SETS.map(({ wheels, sprung }) => `<td>${fixed * (wheels - sprung) + (topStack ? top * sprung : 0)}</td>`).join('')}
       </tr>
     `).join('');
+    document.getElementById('comboWheelNote').textContent = topStack
+      ? `Totals count ${WHEEL_SETS.map(({ wheels, sprung }) => `${wheels - sprung} fixed + ${sprung} sprung wheels for ${wheels}`).join(', and ')}.`
+      : `Totals count the fixed wheels only (${WHEEL_SETS.map(({ wheels, sprung }) => `${wheels - sprung} of ${wheels}`).join(', ')}): the sprung top wheels may not fit.`;
 
-    // Bolt calculation
-    const clearance  = WHEEL_STACK + rounded - teeHeight;
-    const minBolt    = roundUp(clearance + MIN_ENGAGEMENT);
-    const maxBolt    = roundDown(clearance + THREAD_DEPTH);
-    const noFit      = minBolt > maxBolt;
-    const recommended = noFit ? null : maxBolt;
+    // The spring sits directly under the bracket and the bolt passes through it, so the spring counts
+    // in the bolt's clearance like the spacers it replaces: the top wheel bolt matches the fixed wheels.
+    let topDrawing = null, topBoltLength = null;
+    if (topStack) {
+      const topBolt = boltFor(topStack.rounded + SPRING_LENGTH, topStack.teeHeight);
+      topWheelCard.className = topBolt.noFit ? 'result-card error' : 'result-card info';
+      topWheelValue.innerHTML = `<span>${topStack.rounded} mm stack</span> · <span>${topBolt.noFit ? 'No bolt fits' : `${BOLT_THREAD} × ${topBolt.recommended}`}</span>`;
+      topWheelNote.textContent = 'This is a starting point; adjustments may be needed.';
+      if (!topBolt.noFit) {
+        topBoltLength = topBolt.recommended;
+        topDrawing = { combo: topStack.combo, stack: topStack.rounded, bolt: topBolt.recommended,
+          engagement: topBolt.recommended - topBolt.clearance, teeHeight: topStack.teeHeight, spring: SPRING_LENGTH, target: 'topAssembly' };
+      }
+    } else {
+      topWheelCard.className = 'result-card error';
+      topWheelValue.textContent = 'Sprung wheel may not fit';
+      topWheelNote.textContent = `The ${rounded} mm stack is shorter than the ${SPRING_LENGTH} mm spring, so there are not enough spacers to remove for the top wheels.`;
+    }
+    topWheelNote.style.display = 'block';
+
+    // Bolt calculation (fixed wheels)
+    const { clearance, minBolt, maxBolt, noFit, recommended } = boltFor(rounded, teeHeight);
 
     if (noFit) {
       boltCard.className    = 'result-card error';
@@ -628,7 +901,7 @@
       const minEng = minBolt - clearance;
 
       boltCard.className    = 'result-card info';
-      boltValue.textContent = `M8 × ${recommended}`;
+      boltValue.textContent = `${BOLT_THREAD} × ${recommended}`;
 
       boltRange.style.display = 'block';
       boltRange.innerHTML = `
@@ -636,18 +909,64 @@
           <div class="bolt-range-title">Valid bolt range — thread engagement</div>
           <div class="bolt-range-row">
             <div class="bolt-range-end">
-              <div class="bolt-name">M8 × ${minBolt}</div>
+              <div class="bolt-name">${BOLT_THREAD} × ${minBolt}</div>
               <div class="bolt-eng">${minEng.toFixed(1)} mm engagement</div>
             </div>
             <div class="bolt-range-arrow">→</div>
             <div class="bolt-range-end">
-              <div class="bolt-name">M8 × ${maxBolt}</div>
+              <div class="bolt-name">${BOLT_THREAD} × ${maxBolt}</div>
               <div class="bolt-eng">${recEng.toFixed(1)} mm engagement</div>
             </div>
           </div>
         </div>`;
 
+      showBoltList(recommended, topBoltLength);
       drawAssembly({ combo, stack: rounded, bolt: recommended, engagement: recEng, teeHeight });
+      if (topDrawing) {
+        drawAssembly(topDrawing);
+      } else {
+        document.getElementById('topAssemblyPanel').hidden = false;
+        document.getElementById('topAssemblySvg').style.display = 'none';
+        document.getElementById('topAssemblySummary').textContent = 'Sprung wheel may not fit: the stack is shorter than the spring.';
+      }
+    }
+  }
+
+  function chooseSystem(id) {
+    const system = SYSTEMS.find(entry => entry.id === id);
+    if (!system || !systemIsReady(system)) return;
+    applySystem(system);
+    const address = new URL(location.href);
+    if (id === DEFAULT_SYSTEM_ID) address.searchParams.delete('system');
+    else address.searchParams.set('system', id);
+    history.replaceState(null, '', address);
+    document.getElementById('systemMessage').hidden = true;
+    setSystemListOpen(false);
+    calculate();
+  }
+  function setSystemListOpen(open) {
+    document.getElementById('systemOptions').hidden = !open;
+    document.getElementById('systemButton').setAttribute('aria-expanded', String(open));
+  }
+  document.getElementById('systemButton').addEventListener('click', () =>
+    setSystemListOpen(document.getElementById('systemOptions').hidden));
+  document.getElementById('systemOptions').addEventListener('click', event => {
+    const option = event.target.closest('.system-option');
+    if (option) chooseSystem(option.dataset.system);
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') setSystemListOpen(false); });
+
+  // Open on the system named in the link (?system=...), or on the first system in the list.
+  {
+    const requestedId = new URLSearchParams(location.search).get('system');
+    const requested = SYSTEMS.find(entry => entry.id === requestedId);
+    applySystem(requested && systemIsReady(requested) ? requested : SYSTEMS.find(entry => entry.id === DEFAULT_SYSTEM_ID));
+    // With only one system there is nothing to choose, so the system button is not shown.
+    document.querySelector('.system-picker').hidden = SYSTEMS.length < 2;
+    if (requested && !systemIsReady(requested)) {
+      const message = document.getElementById('systemMessage');
+      message.textContent = `The ${requested.name} is waiting for measurements, so this page shows the ${activeSystem.name}.`;
+      message.hidden = false;
     }
   }
 
