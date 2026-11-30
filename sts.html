@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>STS · TVC Tools</title>
+  <link rel="stylesheet" href="assets/staff.css?v=6">
+  <script src="assets/staticrypt.js" defer></script>
+  <script src="assets/training-viewer.js?v=4" defer></script>
+  <script src="assets/staff.js?v=11" defer></script>
+</head>
+<body>
+  <header><a id="your-tools-home" href="users.html">Your tools</a><span class="spacer"></span><button type="button" id="logout">Logout</button></header>
+  <p id="notice" role="status"></p>
+  <main id="login-panel">
+    <h1>Users</h1>
+    <form id="login-form" class="card">
+      <label for="role">Account</label>
+      <input id="role" type="text" autocomplete="username" value="sts" spellcheck="false" autocapitalize="none" required aria-describedby="account-help">
+      <p id="account-help" class="muted">Enter the account name provided by your trainer.</p>
+      <label for="password">Password</label>
+      <div class="password-entry">
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button id="show-password" type="button" aria-label="Show password" aria-controls="password" aria-pressed="false">Show</button>
+      </div>
+      <label class="remember"><input id="remember" type="checkbox">Remember this browser</label>
+      <button id="login-button" type="submit" class="primary" disabled>Login</button>
+      <p class="message" id="login-message" role="status" aria-live="polite">Preparing login…</p>
+    </form>
+    <noscript>Enable JavaScript to unlock these tools.</noscript>
+  </main>
+  <main id="tools-panel" hidden>
+    <h1>STS tools</h1>
+    <p class="muted" id="access-label"></p>
+    <div id="tool-list"></div>
+  </main>
+  <section id="viewer" hidden aria-label="Selected tool">
+    <iframe id="tool-frame" title="User tool" sandbox="allow-scripts allow-forms allow-downloads allow-modals"></iframe>
+  </section>
+  <script id="staff-config" type="application/json">{"role":"technician","account":"sts","accountLabel":"STS","encrypted":{"staticryptEncryptedMsgUniqueVariableName":"696c535a8111c467920fa10dd905d53f8a5fe5b27fd0369576f5bf4b14815bbc1b49e51da90d625f253e6b978670435521fb6a6e75218904fac8b5943fce69209553f7120413974517adb7873c1659487d7ca6b333b5c4085d094ce5192b2390183b94abcb4ee9a642c5f6889cc2f02681b4550e77e04c7d1e48c00a096d4cfaf30f2c49ac389c92f5f128f1918d15cc47de1fde3faf4fe0266198faa578ca9307aa8bf10351ab894d8d0b0d3fff0b5dc4488b0aebdc64e74b91c3d8f5e740b2cb6f9760706b1e6637ad5739e1586420206d5dd492a699b63a9ff7f88b4e9da79a46d550e0a02a4aa72c171e6f1fdd69150cd129c2a0dd80c3704646e9f45e6a67053392cece2a48592d2917312c66dc8420ebfbce2e316f515adee9d627409a10d5d1230db2d4c94376b611e0cb9c1425ca1f37ecf2adc561aa9487228fdddda586a4fb52b0ebf81467692554da731d414e1c33155973f550494afed0f471a41519e7f06b38fe1542980bb5b1ee656389977342f4759fc5f922bcc63ea5def218f4d9d9dcbb83ab99695d19aed79a4656cabf981a147d10f0466f1c8651ac72763d12f700618038beff47a08f840c09780c70fac24587378561654bc733b4533ca7bee86936b39e3035cfa4ded44ffc1ce9bbeeef28160fb790e32c8f3dccf1021845dc4c5acf814932f6aad81008c31e23093957666c80d0cee5ec95ea54bcdbdc8116ca4f833c767210d9debfe61c4fa2bbc3051ff3e1371711e94fe4f4756d11340fd41a126ce746116640b690b863bdecd3e5528ae01e0ecccd1f6984ffa13cd362f78072d7fa86f17b6ea98989ce05eca09ef115b27c13904a5beb0bf7","staticryptSaltUniqueVariableName":"02d11e87a767229e0f6be41146fe1203","isRememberEnabled":false,"rememberDurationInDays":0}}</script>
+</body>
+</html>

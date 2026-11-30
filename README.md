@@ -272,6 +272,12 @@ Each course resource is separately encrypted using AES-256-GCM, with authenticat
 resource paths. Only encrypted `.bin` files enter `assets/training/` here.
 Login does not fetch the course. Opening training loads the requested page and
 its scripts/styles; pictures are decrypted as needed, including pictures in JSON.
+Named companies without their own results spreadsheet can use the existing
+shared Training receiver. Their private host profile sets a fixed `company`,
+the shared recording token and `recordingAccount: "training"`. Login and browser
+storage retain the company's own account ID; the receiver's technical account
+column is `training`, and the company name appears in Master and General reports.
+Existing accounts without this setting keep their own recording identity.
 Manual PDFs in `pdf/` are also encrypted separately and fetched only when the
 download button is clicked. `TrainingHost.assetUrl` accepts pictures and PDFs,
 resolves paths relative to the current manual page and returns a typed `blob:`
