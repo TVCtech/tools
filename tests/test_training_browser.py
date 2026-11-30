@@ -33,8 +33,12 @@ class TrainingBrowserTests(unittest.TestCase):
         subprocess.run([os.environ.get('TVC_NODE', 'node'), str(ROOT / 'scripts/build-staff.cjs')], input=json.dumps({
             'source': str(cls.base / 'tools'), 'output': str(cls.site), 'keyFile': str(cls.base / 'keys.json'),
             'passwords': {'technician': 'fixture-technician-password', 'admin': 'fixture-admin-password'},
-            'companyAccounts': [{'id': a, 'label': a, 'password': 'fixture-' + a + '-password'} for a in ['ss7', 'training', 'ptl']],
+            'companyAccounts': [{'id': a, 'label': a.upper() if a == 'sts' else a, 'password': 'fixture-' + a + '-password'} for a in ['ss7', 'training', 'ptl', 'sts']],
             'trainingSource': os.environ['TVC_TRAINING_SOURCE'],
+            'trainingConfiguration': {'endpoint': 'https://script.google.com/macros/s/fixture/exec', 'accounts': {
+                'ss7': {'company': 'SubSea7'}, 'training': {'company': None}, 'admin': {'company': None}, 'technician': {'company': None},
+                'sts': {'company': 'STS', 'token': 'fixture-shared-token', 'recordingAccount': 'training'},
+            }},
         }), text=True, check=True, capture_output=True)
         fixture_keys = json.loads((cls.base / 'keys.json').read_text())
         cls.pdf_metadata = {}
@@ -55,7 +59,7 @@ class TrainingBrowserTests(unittest.TestCase):
         cls.browser.close(); cls.pw.stop()
         cls.server.shutdown(); cls.server.server_close(); cls.thread.join(); cls.temp.cleanup()
 
-    def start(self, account='ss7', mobile=False, remember=True):
+    def start(self, account='ss7', mobile=False, remember=True, login_name=None):
         context = self.browser.new_context(viewport={'width': 390 if mobile else 1280, 'height': 900}, accept_downloads=True,
                                            is_mobile=mobile, has_touch=mobile)
         self.addCleanup(context.close)
@@ -63,6 +67,7 @@ class TrainingBrowserTests(unittest.TestCase):
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(self.url + '/' + account + '.html')
+        if login_name is not None: page.locator('#role').fill(login_name)
         page.locator('#remember').set_checked(remember)
         page.locator('#password').fill('fixture-' + account + '-password')
         requests = []
@@ -79,7 +84,7 @@ class TrainingBrowserTests(unittest.TestCase):
         self.assertLess(len([url for url in requests if url.endswith('.bin')]), 15)
         return page, frame, errors
 
-    def quiz(self, page, frame, company=None, test='technician'):
+    def quiz(self, page, frame, company=None, test='technician', expected_company='SubSea7'):
         frame.locator('.choice').nth(2).click()
         expect(frame.locator('#start-button')).to_be_enabled(timeout=15000)
         frame.locator('#person-name').fill('Browser Test')
@@ -88,7 +93,7 @@ class TrainingBrowserTests(unittest.TestCase):
             frame.locator('#person-company').fill(company)
         else:
             expect(frame.locator('#person-company')).to_be_hidden()
-            expect(frame.locator('#company-fixed')).to_have_text('SubSea7')
+            expect(frame.locator('#company-fixed')).to_have_text(expected_company)
         frame.locator('[name=test-choice][value="' + test + '"]').check()
         # Capture only within this test browser; nothing is exposed in the production page.
         frame.locator('body').evaluate('''async (element, test) => {
@@ -466,3 +471,24 @@ class TrainingBrowserTests(unittest.TestCase):
 
     def test_unconfigured_customer_keeps_tool_access(self):
         self.start('ptl')
+
+    def test_named_company_uses_general_results_and_own_home_and_storage(self):
+        page, frame, errors = self.start('sts', mobile=True, login_name='STS')
+        captured = []
+        def receive(route):
+            data = json.loads(route.request.post_data); captured.append(data)
+            route.fulfill(status=200, headers={'Access-Control-Allow-Origin':'*'}, json={
+                'status':'saved','attemptId':data['record']['attemptId'],'eventStatus':data['record']['status']})
+        page.route('https://script.google.com/macros/s/fixture/exec', receive)
+        self.quiz(page, frame, expected_company='STS')
+        self.answer(frame, 20)
+        expect(frame.locator('#recording-notice')).to_have_text('Your result has been recorded.', timeout=15000)
+        self.assertEqual([r['record']['status'] for r in captured], ['Started', 'Finished'])
+        self.assertTrue(all(r['account'] == 'training' and r['token'] == 'fixture-shared-token' and r['record']['company'] == 'STS' for r in captured))
+        self.assertEqual(page.evaluate('localStorage.getItem("tvc-tools.training.v1.sts.calsis-160.attempts:technician")'), '1')
+        self.assertIsNone(page.evaluate('localStorage.getItem("tvc-tools.training.v1.training.calsis-160.attempts:technician")'))
+        page.locator('#your-tools-home').click()
+        expect(page.locator('#tools-panel h1')).to_have_text('STS Home Page')
+        expect(page.locator('#access-label')).to_be_hidden()
+        expect(page.locator('a.tool-button[href="Calsis160WheelSpacerCalc.html?user=sts"]')).to_be_visible()
+        self.assertEqual(errors, [])

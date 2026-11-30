@@ -130,7 +130,8 @@ function buildTraining({source, output, keys, configuration = {}}) {
                 id: ID, label: "CALSIS 160 Training", key: state.key, manifest: manifestUrl,
                 ...(account.id === "admin" && adminOnly.size ? {adminKey: state.adminKey} : {}),
                 company: profile.company || null,
-                recording: {enabled: Boolean(settings.resultsRecording?.enabled && configuration.endpoint && profile.token), endpoint: configuration.endpoint || null, token: profile.token || null},
+                recording: {enabled: Boolean(settings.resultsRecording?.enabled && configuration.endpoint && profile.token), endpoint: configuration.endpoint || null, token: profile.token || null,
+                    ...(profile.recordingAccount ? {account: profile.recordingAccount} : {})},
             };
         },
     };

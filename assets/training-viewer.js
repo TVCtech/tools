@@ -135,7 +135,7 @@
             const endpoint = new URL(configuration.endpoint);
             if (endpoint.origin !== "https://script.google.com" || !/^\/macros\/s\/[^/]+\/exec$/.test(endpoint.pathname)) throw new Error("Invalid results address.");
             try {
-                const response = await fetch(endpoint, {method: "POST", headers: {"Content-Type": "text/plain;charset=UTF-8"}, body: JSON.stringify({version: 1, account: this.accountId, token: configuration.token, record}), signal: AbortSignal.timeout(25000)});
+                const response = await fetch(endpoint, {method: "POST", headers: {"Content-Type": "text/plain;charset=UTF-8"}, body: JSON.stringify({version: 1, account: configuration.account || this.accountId, token: configuration.token, record}), signal: AbortSignal.timeout(25000)});
                 if (!response.ok) throw new Error("Recording failed.");
                 const receipt = await response.json();
                 if (receipt.attemptId !== record.attemptId || receipt.eventStatus !== record.status || !["saved", "failed"].includes(receipt.status)) throw new Error("Invalid recording receipt.");

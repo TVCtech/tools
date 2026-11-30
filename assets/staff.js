@@ -103,7 +103,7 @@
         trainingViewer?.destroy(); trainingViewer = null;
         $("login-panel").hidden = true;
         $("your-tools-home").href = accountId() + ".html";
-        const companyHome = accountId() === "ss7" ? data.training?.company || config.accountLabel : null;
+        const companyHome = data.training?.company || (accountId() === "ss7" ? config.accountLabel : null);
         $("tools-panel").querySelector("h1").textContent = companyHome ? companyHome + " Home Page" : (config.accountLabel || config.role) + " tools";
         $("access-label").hidden = Boolean(companyHome);
         $("access-label").textContent = companyHome ? "" : config.role === "admin" ? "Admin access includes all technician tools."
