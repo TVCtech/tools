@@ -69,6 +69,12 @@ more, a **System** button under **Back to Tools** opens picture cards in the ord
 given, and the page opens on the first. Resting the mouse on a card shows a larger
 picture. `?system=<id>` opens a given system. A system with any measurement still
 `null` is shown greyed out as waiting for measurements and cannot be chosen.
+A system entry may also carry `wheelOptions` (`id`, `name`, `description`, `offset`
+and, for a wheel other than the normal one, `picture` and `pictureHeight` in mm).
+With two or more, a **Which wheel is fitted?** choice appears under the pipe
+diameter. The chosen wheel sets the offset, and its picture is drawn in the
+assembly at its own height with its bottom on the bracket seat. The chosen wheel
+is kept when switching systems. The public 160 has no wheel options.
 
 Supplied drawing dimensions: bracket width 63 mm, assembly height 31.9 mm,
 wheel diameter 29.8 mm, rectangular spacer width 63.5 mm. Individual spacer
@@ -100,8 +106,8 @@ stacked standard T spacers, the single-custom-T rule, fixed custom top/bottom
 geometry, short T screws within the tapped section, selector thresholds and
 keyboard selection, custom validation and recovery, left-hand label placement,
 mobile and print layout, retention of the original upload, the sprung top wheels,
-the bolts-needed list, the 160-only public data block, and the system button
-(using made-up test systems, so no private system data is needed).
+the bolts-needed list, the 160-only public data block, the system button and the
+wheel choice (using made-up test systems, so no private system data is needed).
 
 ## Stock Cut plan
 

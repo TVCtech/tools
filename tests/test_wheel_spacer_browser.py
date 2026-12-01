@@ -405,6 +405,69 @@ class WheelSpacerBrowserTests(unittest.TestCase):
         finally:
             variant.unlink()
 
+    def test_wheel_choice_switches_offset_and_wheel_picture(self):
+        # Private copies may give a system wheel options. Made-up options stand in for them here.
+        source = (ROOT / 'Calsis160WheelSpacerCalc.html').read_text(encoding='utf-8')
+        public_160 = json.loads(re.search(r'<script id="calsis-systems" type="application/json">(.*?)</script>', source, re.S).group(1))[0]
+        with_wheels = {**public_160, 'id': 'test-wheels', 'name': 'Test Wheels', 'wheelOptions': [
+            {'id': 'normal', 'name': 'Normal wheel', 'description': 'Test normal', 'offset': 100},
+            {'id': 'small', 'name': 'Small wheel', 'description': 'Test small', 'offset': 96,
+             'picture': 'assets/calsis-wheel/wheel-bracket.png', 'pictureHeight': 28.1}]}
+        block = '<script id="calsis-systems" type="application/json">' + json.dumps([with_wheels, public_160]) + '</script>'
+        variant = ROOT / '_test-wheel-options.html'
+        variant.write_text(re.sub(r'<script id="calsis-systems" type="application/json">.*?</script>', lambda _: block, source, flags=re.S), encoding='utf-8')
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True)
+                try:
+                    page = browser.new_page(viewport={'width': 1000, 'height': 1100})
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(variant.as_uri())
+                    expect(page.locator('#wheelPanel')).to_be_visible()
+                    self.assertEqual([option.get_attribute('data-wheel') for option in page.locator('.wheel-option').all()], ['normal', 'small'])
+                    expect(page.locator('.wheel-option[data-wheel="normal"]')).to_have_attribute('aria-pressed', 'true')
+                    page.locator('#pipeDia').fill('240')
+                    expect(page.locator('#spacerValue')).to_have_text('20.00 mm')
+                    expect(page.locator('#spacerSizes')).to_contain_text('S = D/2 − 100 ·')
+                    normal_height = float(page.locator('#wheelImage').get_attribute('height'))
+                    page.locator('.wheel-option[data-wheel="small"]').click()
+                    expect(page.locator('.wheel-option[data-wheel="small"]')).to_have_attribute('aria-pressed', 'true')
+                    expect(page.locator('#spacerValue')).to_have_text('24.00 mm')
+                    expect(page.locator('#spacerSizes')).to_contain_text('S = D/2 − 96 ·')
+                    # The wheel picture is drawn at its own height (28.1 against 31.9 mm) with its bottom on the bracket seat.
+                    small_height = float(page.locator('#wheelImage').get_attribute('height'))
+                    scale = small_height / 28.1
+                    self.assertAlmostEqual(float(page.locator('#wheelImage').get_attribute('width')) / scale, 63, places=3)
+                    self.assertLess(small_height / normal_height, 1)
+                    # A system without wheel options hides the choice and uses its own offset.
+                    page.locator('#systemButton').click()
+                    page.locator('.system-option[data-system="160"]').click()
+                    expect(page.locator('#wheelPanel')).to_be_hidden()
+                    expect(page.locator('#spacerSizes')).to_contain_text('S = D/2 − 81.15 ·')
+                    # Coming back keeps the wheel that was chosen.
+                    page.locator('#systemButton').click()
+                    page.locator('.system-option[data-system="test-wheels"]').click()
+                    expect(page.locator('.wheel-option[data-wheel="small"]')).to_have_attribute('aria-pressed', 'true')
+                    expect(page.locator('#spacerValue')).to_have_text('24.00 mm')
+                    self.assertEqual(errors, [])
+                finally:
+                    browser.close()
+        finally:
+            variant.unlink()
+
+    def test_public_page_has_no_wheel_choice(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True)
+            try:
+                page = browser.new_page()
+                page.goto((ROOT / 'Calsis160WheelSpacerCalc.html').as_uri())
+                page.locator('#pipeDia').fill('300')
+                expect(page.locator('#wheelPanel')).to_be_hidden()
+                self.assertEqual(page.locator('#wheelImage').get_attribute('href'), 'assets/calsis-wheel/wheel-bracket.png')
+            finally:
+                browser.close()
+
     def test_original_reference_upload_retains_spacer_sources(self):
         with ZipFile(ROOT / 'assets/calsis-wheel/reference-images.zip') as archive:
             self.assertIn('90mm spacer.PNG', archive.namelist())

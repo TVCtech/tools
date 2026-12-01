@@ -276,6 +276,8 @@
     .kit-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .kit-option { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border: 2px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); font: inherit; cursor: pointer; }
     .kit-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .wheel-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .wheel-option img { width: 100%; max-width: 150px; height: 64px; object-fit: contain; }
     .kit-option:hover { border-color: var(--accent); }
     .kit-option:disabled { opacity: .45; cursor: default; }
     .kit-option:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -360,6 +362,11 @@
     <label for="pipeDia">Pipe Internal Diameter D (mm)</label>
     <input type="text" inputmode="decimal" id="pipeDia" placeholder="e.g. 467" />
   </div>
+
+  <fieldset class="kit-panel" id="wheelPanel" hidden>
+    <legend>Which wheel is fitted?</legend>
+    <div class="wheel-options" id="wheelOptions"></div>
+  </fieldset>
 
   <fieldset class="kit-panel" id="kitPanel" hidden>
     <legend>Which spacer kit do you have?</legend>
@@ -519,11 +526,18 @@
   const systemIsReady = system => ['offset', 'boltsPerWheel', 'wheelStack', 'threadDepth', 'minimumEngagement', 'spacerSizes', 'springLength']
     .every(field => system[field] !== null && system[field] !== undefined);
 
+  // Systems may carry wheelOptions: [{ id, name, description, offset, picture, pictureHeight }]. With two or more,
+  // a wheel choice appears and the chosen wheel sets the offset and the wheel picture in the drawing (drawn
+  // pictureHeight mm high, bottom on the bracket seat). Without them the system's own offset and the normal
+  // wheel picture are used.
+  const NORMAL_WHEEL = { picture: 'assets/calsis-wheel/wheel-bracket.png', pictureHeight: 31.9 };
+  let chosenWheelId = null, activeWheel = NORMAL_WHEEL;
   let activeSystem, OFFSET, WHEEL_STACK, THREAD_DEPTH, MIN_ENGAGEMENT, SPACER_SIZES, SPRING_LENGTH, WHEEL_SETS, BOLT_THREAD;
   function applySystem(system) {
     activeSystem = system;
     ({ offset: OFFSET, wheelStack: WHEEL_STACK, threadDepth: THREAD_DEPTH, minimumEngagement: MIN_ENGAGEMENT,
        spacerSizes: SPACER_SIZES, springLength: SPRING_LENGTH, wheelSets: WHEEL_SETS, boltThread: BOLT_THREAD } = system);
+    applyWheel();
     document.title = `Spacer & Bolt Calculator · ${system.name}`;
     document.getElementById('systemLabel').textContent = system.name;
     document.getElementById('systemButtonName').textContent = system.name;
@@ -533,6 +547,19 @@
     document.querySelector('#comboPanel thead tr').insertAdjacentHTML('beforeend', WHEEL_SETS.map(({ wheels, label }) =>
       `<th class="wheel-set-heading">${wheels} wheels<small>${label}</small></th>`).join(''));
     renderSystemOptions();
+  }
+  function applyWheel() {
+    const options = activeSystem.wheelOptions || [];
+    const wheel = options.find(option => option.id === chosenWheelId) || options[0];
+    activeWheel = wheel ? { ...NORMAL_WHEEL, ...wheel } : NORMAL_WHEEL;
+    OFFSET = wheel ? wheel.offset : activeSystem.offset;
+    document.getElementById('wheelPanel').hidden = options.length < 2;
+    document.getElementById('wheelOptions').innerHTML = options.length < 2 ? '' : options.map(option =>
+      `<button type="button" class="kit-option wheel-option" data-wheel="${option.id}" aria-pressed="${option === wheel}">
+        <img src="${option.picture || NORMAL_WHEEL.picture}" alt="">
+        <strong>${option.name}</strong>${option.description ? `<span>${option.description}</span>` : ''}
+      </button>`).join('');
+    document.getElementById('spacerSizes').textContent = formulaLine();
   }
   function formulaLine(extraSizes = '') {
     return `S = D/2 − ${OFFSET} · Spacer sizes: ${extraSizes}${SPACER_SIZES.join(', ')} mm`;
@@ -658,7 +685,7 @@
   // spring (spring mm) sits directly under the bracket with the spacers below it.
   function drawAssembly({ combo, stack, bolt, engagement, teeHeight = 0, spring = 0, target = 'assembly' }) {
     const id = name => target === 'assembly' ? name : 'top' + name[0].toUpperCase() + name.slice(1);
-    // Owner's dimensioned CAD: 63 mm bracket, 31.9 mm overall height,
+    // Owner's dimensioned CAD: 63 mm bracket, 31.9 mm overall height (or the chosen wheel's picture height),
     // 29.8 mm wheel and 63.5 mm rectangular spacer blocks. Bolt centre is
     // 9 mm from the bracket's left edge, registered to the supplied capture.
     const svg = document.getElementById(`${target}Svg`);
@@ -670,8 +697,9 @@
     const labelSize = 14 / displayScale;
     const labelSpacing = 18 / displayScale;
     svg.style.setProperty('--assembly-label-size', `${labelSize}px`);
-    const scale = Math.min(3.0, 410 / (31.9 + spring + stack + (teeHeight ? 0 : engagement)));
-    const x = 200, top = 36, bracketBottom = top + 31.9 * scale;
+    const wheelHeight = activeWheel.pictureHeight;
+    const scale = Math.min(3.0, 410 / (wheelHeight + spring + stack + (teeHeight ? 0 : engagement)));
+    const x = 200, top = 36, bracketBottom = top + wheelHeight * scale;
     const seat = bracketBottom - WHEEL_STACK * scale;
     const spacerTop = bracketBottom + spring * scale;
     const stackBottom = spacerTop + stack * scale;
@@ -732,7 +760,7 @@
       <g>
         ${blocks}
         ${springParts.front}
-        <image id="${id('wheelImage')}" href="assets/calsis-wheel/wheel-bracket.png" x="${x}" y="${top}" width="${63 * scale}" height="${31.9 * scale}" preserveAspectRatio="none"/>
+        <image id="${id('wheelImage')}" href="${activeWheel.picture}" x="${x}" y="${top}" width="${63 * scale}" height="${wheelHeight * scale}" preserveAspectRatio="none"/>
       </g>
       ${labels}
       ${dimension(24, seat, boltEnd)}
@@ -816,7 +844,7 @@
     const roundedStack = Math.round(S);
     document.getElementById('kitPanel').hidden = roundedStack < 90;
     document.getElementById('customTeeFields').hidden = selectedKit !== 'custom';
-    for (const button of document.querySelectorAll('.kit-option')) {
+    for (const button of document.querySelectorAll('#kitPanel .kit-option')) {
       button.disabled = roundedStack < 90 && (button.dataset.kit === 'plain' || button.dataset.kit === 'tee');
       button.setAttribute('aria-pressed', String(button.dataset.kit === selectedKit));
     }
@@ -831,7 +859,7 @@
       return;
     }
     const { combo, rounded, decimal, kit, teeHeight } = result;
-    for (const button of document.querySelectorAll('.kit-option')) {
+    for (const button of document.querySelectorAll('#kitPanel .kit-option')) {
       button.setAttribute('aria-pressed', String(button.dataset.kit === kit));
     }
     const teeSize = combo.find(item => item.type === 'tee')?.size;
@@ -944,6 +972,13 @@
     setSystemListOpen(false);
     calculate();
   }
+  document.getElementById('wheelOptions').addEventListener('click', event => {
+    const option = event.target.closest('.wheel-option');
+    if (!option) return;
+    chosenWheelId = option.dataset.wheel;
+    applyWheel();
+    calculate();
+  });
   function setSystemListOpen(open) {
     document.getElementById('systemOptions').hidden = !open;
     document.getElementById('systemButton').setAttribute('aria-expanded', String(open));
@@ -973,7 +1008,7 @@
   window.addEventListener('resize', calculate);
   document.getElementById('pipeDia').addEventListener('input', calculate);
   document.getElementById('customTeeHeight').addEventListener('input', calculate);
-  for (const button of document.querySelectorAll('.kit-option')) {
+  for (const button of document.querySelectorAll('#kitPanel .kit-option')) {
     button.addEventListener('click', () => {
       selectedKit = button.dataset.kit;
       calculate();
