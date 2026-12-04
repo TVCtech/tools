@@ -425,3 +425,29 @@ python3 -m venv /tmp/tvc-tools-tests
 
 Set `TVC_NODE` or `TVC_CHROMIUM` if executables are outside PATH. For build
 details see [StatiCrypt](https://github.com/robinmoisson/staticrypt).
+
+
+## Frozen staff training and working review
+
+The private distribution file selects `training/calsis-160-frozen/` for staff and
+`training/calsis-160/` for Admin and `ss7Senior`. The working package has its own
+AES key and resource directory (`calsis-160-working`); staff receive only the
+original frozen package/key. The initial frozen snapshot retains its existing
+ciphertext. Login remains lazy: no course resources load until a page is opened.
+
+Activate once with `python3 scripts/rebuild_staff.py --training-distribution
+/private/repo/training/calsis-160-distribution.json --training-configuration
+/private/training-host-config.json` (one shell command). Paths are retained in the
+private key file for ordinary rebuilds. The publisher checks the frozen file-tree
+fingerprint and retains the accepted fingerprint outside Git. A source PR changing
+both the frozen folder and its release record still cannot publish without direct
+Alex approval and `--approved-training-revision <exact-new-fingerprint>`. Release
+metadata is audit data, not authorisation. Do not use that flag for working PRs.
+
+Senior uses the existing SS7 receiver and company name. Working attempts receive
+a `-review` manual-version suffix in existing simplified reports, plus edition
+and content fingerprint in raw `quizVersion`; normal frozen version labels stay
+unchanged. Historical attempts are not rewritten. The host supplies optional
+`TrainingHost.trainingEdition` and `trainingRevision`; source quiz/certificate
+code does not need to change. Old canonical training links resolve to the current
+account's assigned edition. Private promotion instructions are in the source repo.

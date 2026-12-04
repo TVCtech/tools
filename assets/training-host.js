@@ -24,6 +24,8 @@
     }
     const host = {
         adapterName: context ? "encrypted-host" : "local-preview",
+        trainingEdition: context?.edition || null,
+        trainingRevision: context?.revision || null,
         pageSearch: context ? new URL("https://training.invalid/" + context.page).search : location.search,
         async readStoredValue(key, fallbackValue) {
             if (context) return request("readStoredValue", {key, fallbackValue}).catch(() => fallbackValue);

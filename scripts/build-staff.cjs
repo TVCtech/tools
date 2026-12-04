@@ -7,6 +7,7 @@ const cryptoEngine = require("staticrypt/lib/cryptoEngine.js");
 const codec = require("staticrypt/lib/codec.js").init(cryptoEngine);
 const { buildStaticryptJS } = require("staticrypt/cli/helpers.js");
 const { buildTraining } = require("./build-training.cjs");
+const { buildDistribution } = require("./training-distribution.cjs");
 const { buildWheel, ID: WHEEL_ID } = require("./build-wheel.cjs");
 const ROOT = path.resolve(__dirname, "..");
 const ROLES = ["technician", "admin"];
@@ -122,7 +123,7 @@ function saveKeys(filename, record) {
     }
 }
 
-async function build({ source, passwords, keyFile, output = ROOT, companyAccounts = [], trainingSource, trainingConfiguration, wheelSource }) {
+async function build({ source, passwords, keyFile, output = ROOT, companyAccounts = [], trainingSource, trainingConfiguration, wheelSource, trainingDistribution, trainingConfigurationFile, approvedTrainingRevision }) {
     if (passwords) {
         if (ROLES.some((role) => typeof passwords[role] !== "string" || !passwords[role])) throw new Error("Both passwords are required.");
         if (passwords.admin === passwords.technician) throw new Error("Use different passwords for Admin and Technician.");
@@ -192,7 +193,15 @@ async function build({ source, passwords, keyFile, output = ROOT, companyAccount
     keys.accountMetadata = accounts;
     const files = assets();
     if (accounts.some(account => !ROLES.includes(account.id))) files["staff-account-settings.json"] = JSON.stringify({version: 1, privateAccountIndex: true}) + "\n";
-    const training = trainingSource ? buildTraining({source: trainingSource, output, keys, configuration: trainingConfiguration}) : null;
+    const distributionPath = trainingDistribution || savedKeys?.trainingDistribution;
+    const configurationPath = trainingConfigurationFile || (distributionPath && savedKeys?.trainingConfigurationFile);
+    if (configurationPath) {
+        trainingConfiguration = JSON.parse(fs.readFileSync(configurationPath,"utf8"));
+        keys.trainingConfigurationFile = fs.realpathSync(configurationPath);
+    }
+    const training = distributionPath ? buildDistribution({filename:distributionPath,output,keys,configuration:trainingConfiguration,approvedRevision:approvedTrainingRevision})
+        : trainingSource ? buildTraining({source: trainingSource, output, keys, configuration: trainingConfiguration}) : null;
+    if (distributionPath) keys.trainingDistribution = fs.realpathSync(distributionPath);
     const wheelPath = wheelSource || savedKeys?.wheelSource;
     const wheel = wheelPath ? buildWheel({source: wheelPath, publicRoot: ROOT}) : null;
     if (wheel) keys.wheelSource = wheel.source;
