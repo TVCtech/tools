@@ -6,6 +6,12 @@ const engine=require("staticrypt/lib/cryptoEngine.js"),codec=require("staticrypt
 const root=path.resolve(__dirname,"..");
 async function account(site,id,keys){const page=fs.readFileSync(path.join(site,id+".html"),"utf8"),config=JSON.parse(page.match(/<script id="staff-config" type="application\/json">(.*?)<\/script>/s)[1]),key=keys.roles[id]||keys.accounts[id];const result=await codec.decode(config.encrypted.staticryptEncryptedMsgUniqueVariableName,key.hash,key.salt);assert(result.success);return JSON.parse(result.decoded);}
 function decrypt(site,descriptor,key){const bytes=fs.readFileSync(path.join(site,descriptor.manifest)),cipher=crypto.createDecipheriv("aes-256-gcm",Buffer.from(key,"hex"),bytes.subarray(4,16));cipher.setAAD(Buffer.from(descriptor.id+":manifest"));cipher.setAuthTag(bytes.subarray(-16));return JSON.parse(Buffer.concat([cipher.update(bytes.subarray(16,-16)),cipher.final()]));}
+test("release fingerprints ignore platform text line endings while preserving binary differences",()=>{
+ const source=fs.mkdtempSync(path.join(os.tmpdir(),"release-line-endings-"));try{
+  const file=path.join(source,"page.html");fs.writeFileSync(file,"<html>\nCourse\n</html>\n");const expected=revision(source);fs.writeFileSync(file,"<html>\r\nCourse\r\n</html>\r\n");assert.equal(revision(source),expected);
+  const pdf=path.join(source,"manual.pdf");fs.writeFileSync(pdf,"%PDF-\r\nfixture");const before=revision(source);fs.writeFileSync(pdf,"%PDF-\nfixture");assert.notEqual(revision(source),before);
+ }finally{fs.rmSync(source,{recursive:true,force:true});}
+});
 test("working training uses separate keys, only assigned reviewers, and keeps frozen ciphertext unchanged",async()=>{
  const base=fs.mkdtempSync(path.join(os.tmpdir(),"training-distribution-"));try{
   const tools=path.join(base,"tools"),site=path.join(base,"site"),keyFile=path.join(base,"keys.json"),distribution=path.join(base,"release.json"),configuration=path.join(base,"host.json");

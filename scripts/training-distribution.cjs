@@ -2,6 +2,7 @@
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const {buildTraining} = require("./build-training.cjs");
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+const TEXT = new Set([".html",".css",".js",".json",".md",".cjs",".py",".txt",".svg",".yml",".yaml"]);
 function revision(source) {
     const entries = [];
     function walk(directory) {
@@ -9,7 +10,11 @@ function revision(source) {
             if (item.isSymbolicLink()) throw new Error("Training snapshots cannot contain symlinks.");
             const file = path.join(directory,item.name);
             if (item.isDirectory()) walk(file);
-            else entries.push([path.relative(source,file).split(path.sep).join("/"),sha(fs.readFileSync(file))]);
+            else {
+                const bytes=fs.readFileSync(file);
+                const content=TEXT.has(path.extname(file))?Buffer.from(bytes.toString("latin1").replaceAll("\r\n","\n"),"latin1"):bytes;
+                entries.push([path.relative(source,file).split(path.sep).join("/"),sha(content)]);
+            }
         }
     }
     walk(source); entries.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
