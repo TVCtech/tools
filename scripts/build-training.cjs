@@ -62,14 +62,15 @@ function packPage(html, filename, available) {
     return Buffer.from(JSON.stringify({html: serialize(document), scripts, styles}));
 }
 
-function encrypt(bytes, key, resource) {
+function encrypt(bytes, key, resource, id) {
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-    cipher.setAAD(Buffer.from(ID + ":" + resource));
+    cipher.setAAD(Buffer.from(id + ":" + resource));
     return Buffer.concat([Buffer.from("TVC1"), iv, cipher.update(bytes), cipher.final(), cipher.getAuthTag()]);
 }
 
-function buildTraining({source, output, keys, configuration = {}}) {
+function buildTraining({source, output, keys, configuration = {}, id = ID}) {
+    if (![ID, ID + "-working"].includes(id)) throw new Error("Invalid training package ID.");
     source = fs.realpathSync(source);
     const publicRoot = fs.realpathSync(path.resolve(__dirname, ".."));
     if (source === publicRoot || source.startsWith(publicRoot + path.sep)) throw new Error("Training source must remain outside the public repository.");
@@ -89,27 +90,28 @@ function buildTraining({source, output, keys, configuration = {}}) {
     const access = resources.has("access.json") ? JSON.parse(resources.get("access.json").toString("utf8")) : {version: 1, adminOnly: []};
     if (access.version !== 1 || !Array.isArray(access.adminOnly) || access.adminOnly.some(resource => typeof resource !== "string" || !resources.has(resource) || resolveResource("index.html", resource) !== resource)) throw new Error("Invalid training access configuration.");
     const adminOnly = new Set(access.adminOnly);
+    if (id === ID + "-working" && adminOnly.size) throw new Error("Remove adminOnly locks from the working copy; its whole package is restricted to reviewers.");
     for (const [filename, bytes] of resources) {
         if (filename.endsWith(".html")) resources.set(filename, packPage(bytes.toString("utf8"), filename, resources));
         if (filename.endsWith(".css") && /url\s*\(/i.test(bytes.toString("utf8"))) throw new Error("Training CSS asset URLs need explicit packaging.");
     }
     keys.trainingPackages ??= {};
-    const state = keys.trainingPackages[ID] ??= {key: crypto.randomBytes(32).toString("hex"), cache: {}};
+    const state = keys.trainingPackages[id] ??= {key: crypto.randomBytes(32).toString("hex"), cache: {}};
     if (!/^[a-f0-9]{64}$/.test(state.key)) throw new Error("Invalid private training key.");
     if (adminOnly.size) state.adminKey ??= crypto.randomBytes(32).toString("hex");
     if (adminOnly.size && !/^[a-f0-9]{64}$/.test(state.adminKey)) throw new Error("Invalid private admin training key.");
-    const key = Buffer.from(state.key, "hex"), files = {}, manifest = {version: 1, id: ID, entry: "index.html", files: {}};
+    const key = Buffer.from(state.key, "hex"), files = {}, manifest = {version: 1, id, entry: "index.html", files: {}};
     function publish(bytes, resource, restricted = false) {
         const hash = sha(restricted ? Buffer.concat([Buffer.from("admin\0"), bytes]) : bytes), previous = state.cache[resource];
         let filename = previous?.hash === hash ? previous.file : null;
         let encrypted;
-        if (filename && /^assets\/training\/calsis-160\/[a-f0-9]{64}\.bin$/.test(filename) && fs.existsSync(path.join(output, filename))) {
+        if (filename && new RegExp("^assets/training/" + id + "/[a-f0-9]{64}\\.bin$").test(filename) && fs.existsSync(path.join(output, filename))) {
             encrypted = fs.readFileSync(path.join(output, filename));
             if (sha(encrypted) !== path.basename(filename, ".bin")) filename = null;
         } else filename = null;
         if (!filename) {
-            encrypted = encrypt(bytes, restricted ? Buffer.from(state.adminKey, "hex") : key, resource);
-            filename = "assets/training/" + ID + "/" + sha(encrypted) + ".bin";
+            encrypted = encrypt(bytes, restricted ? Buffer.from(state.adminKey, "hex") : key, resource, id);
+            filename = "assets/training/" + id + "/" + sha(encrypted) + ".bin";
         }
         files[filename] = encrypted;
         state.cache[resource] = {hash, file: filename};
@@ -127,7 +129,7 @@ function buildTraining({source, output, keys, configuration = {}}) {
             if (!Object.hasOwn(profiles, account.id)) return null;
             const profile = profiles[account.id];
             return {
-                id: ID, label: "CALSIS 160 Training", key: state.key, manifest: manifestUrl,
+                id, label: "CALSIS 160 Training", key: state.key, manifest: manifestUrl,
                 ...(account.id === "admin" && adminOnly.size ? {adminKey: state.adminKey} : {}),
                 company: profile.company || null,
                 recording: {enabled: Boolean(settings.resultsRecording?.enabled && configuration.endpoint && profile.token), endpoint: configuration.endpoint || null, token: profile.token || null,

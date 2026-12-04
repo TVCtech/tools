@@ -13,6 +13,8 @@ def main():
     parser.add_argument("--source", type=Path, default=ROOT.parent / "tools-private")
     parser.add_argument("--training-source", type=Path, help="Private CALSIS training folder to rebuild")
     parser.add_argument("--training-configuration", type=Path, help="Private host configuration JSON")
+    parser.add_argument("--training-distribution", type=Path, help="Private frozen/working release configuration; saved for later builds")
+    parser.add_argument("--approved-training-revision", help="Exact frozen revision, only after Alex directly approves a promotion")
     parser.add_argument("--wheel-source", type=Path, help="Private wheel catalogue/account-policy folder; saved for future rebuilds")
     parser.add_argument("--output", type=Path, default=ROOT, help="Site destination; publishing is separate")
     parser.add_argument("--key-file", type=Path, default=Path.home() / ".config/tvc-tools/build-keys.json")
@@ -28,6 +30,9 @@ def main():
                           "output": str(args.output.expanduser().resolve()),
                           "trainingSource": str(args.training_source.expanduser().resolve()) if args.training_source else None,
                           "wheelSource": str(args.wheel_source.expanduser().resolve()) if args.wheel_source else None,
+                          "trainingDistribution": str(args.training_distribution.expanduser().resolve()) if args.training_distribution else None,
+                          "trainingConfigurationFile": str(args.training_configuration.expanduser().resolve()) if args.training_configuration else None,
+                          "approvedTrainingRevision": args.approved_training_revision,
                           "trainingConfiguration": configuration}),
         text=True, encoding="utf-8", cwd=ROOT,
     )

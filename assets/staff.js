@@ -23,6 +23,7 @@
         $("show-password").setAttribute("aria-pressed", String(visible));
     }
     function clearViewer() {
+        if ($("training-edition")) $("training-edition").hidden = true;
         trainingViewer?.close();
         $("tool-frame").removeAttribute("srcdoc"); $("tool-frame").src = "about:blank";
         $("tool-frame").setAttribute("sandbox", "allow-scripts allow-forms allow-downloads allow-modals");
@@ -80,21 +81,24 @@
         $("notice").textContent = "Opening training…";
         try {
             if (!trainingViewer) {
-                const response = await fetch("assets/training-host.js?v=2");
+                const response = await fetch("assets/training-host.js?v=3");
                 if (!response.ok) throw new Error("Training helper unavailable.");
                 const helperText = await response.text();
                 if (!unlocked || operation !== request) return;
                 trainingViewer = new window.TVCTrainingViewer({frame: $("tool-frame"), accountId: accountId(), helperText, isUnlocked: () => unlocked});
             }
             await trainingViewer.open(bundle.training, path, updateHistory);
-            if (unlocked && operation === request) $("notice").textContent = "";
+            if (unlocked && operation === request) {
+                if ($("training-edition")) $("training-edition").hidden = bundle.training.edition !== "working";
+                $("notice").textContent = "";
+            }
         } catch {
             if (unlocked && operation === request) $("notice").textContent = "Training could not be opened. Return to the tools menu and try again.";
         }
     }
     function openRoute() {
         const route = new URLSearchParams(location.hash.slice(1));
-        if (bundle?.training && route.get("training") === bundle.training.id) openTraining(route.get("page") || "index.html", false);
+        if (bundle?.training && [bundle.training.id,"calsis-160"].includes(route.get("training"))) openTraining(route.get("page") || "index.html", false);
         else showMenu();
     }
     window.addEventListener("popstate", () => { if (unlocked) openRoute(); });

@@ -30,7 +30,7 @@
         }
         async fetchBytes(url) {
             const target = new URL(url, document.baseURI);
-            const root = new URL("assets/training/calsis-160/", document.baseURI);
+            const root = new URL("assets/training/" + this.descriptor.id + "/", document.baseURI);
             if (target.origin !== root.origin || !target.pathname.startsWith(root.pathname)) throw new Error("Invalid encrypted resource URL.");
             const controller = new AbortController(); this.controllers.add(controller);
             try {
@@ -61,6 +61,7 @@
             return this.cache.get(path);
         }
         async open(descriptor, page = "index.html", updateHistory = true) {
+            if (!["calsis-160","calsis-160-working"].includes(descriptor.id)) throw new Error("Unknown training edition.");
             const generation = ++this.generation;
             this.port?.close();
             this.descriptor = descriptor;
@@ -81,7 +82,7 @@
             if (generation !== this.generation || !this.isUnlocked()) return;
             this.page = target.destination;
             this.nonce = crypto.randomUUID();
-            const context = {page: this.page, packageId: descriptor.id, nonce: this.nonce, hostOrigin: location.origin, viewerUrl: new URL(this.accountId + ".html", document.baseURI).href, company: descriptor.company};
+            const context = {page: this.page, packageId: descriptor.id, nonce: this.nonce, hostOrigin: location.origin, viewerUrl: new URL(this.accountId + ".html", document.baseURI).href, company: descriptor.company, edition:descriptor.edition, revision:descriptor.revision};
             const policy = "default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src blob: data:; connect-src 'none'; form-action 'none'";
             let html = packed.html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${styles.join("\n").replaceAll("</style", "<\\/style")}</style>`);
             html = html.replace("</body>", `<script>window.__TVC_TRAINING_CONTEXT__=${JSON.stringify(context).replaceAll("<", "\\u003c")};\n${htmlSafe(this.helperText)}</script>${scripts.map(script => `<script>${htmlSafe(script)}</script>`).join("")}</body>`);
@@ -135,6 +136,11 @@
             const endpoint = new URL(configuration.endpoint);
             if (endpoint.origin !== "https://script.google.com" || !/^\/macros\/s\/[^/]+\/exec$/.test(endpoint.pathname)) throw new Error("Invalid results address.");
             try {
+                if (this.descriptor.edition) {
+                    let version = record.quizVersion;
+                    if (this.descriptor.edition === "working") version = version.replace(/(\/\s*manual\s+)([^\s/]+)/i, (_,prefix,manual) => prefix + manual + (manual.endsWith("-review") ? "" : "-review"));
+                    record = {...record, quizVersion:version + " / training " + this.descriptor.edition + " / content " + this.descriptor.revision};
+                }
                 const response = await fetch(endpoint, {method: "POST", headers: {"Content-Type": "text/plain;charset=UTF-8"}, body: JSON.stringify({version: 1, account: configuration.account || this.accountId, token: configuration.token, record}), signal: AbortSignal.timeout(25000)});
                 if (!response.ok) throw new Error("Recording failed.");
                 const receipt = await response.json();
